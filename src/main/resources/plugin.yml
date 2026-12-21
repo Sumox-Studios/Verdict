@@ -1,0 +1,16 @@
+name: Verdict
+version: "${version}"
+main: net.sumox.verdict.VerdictPlugin
+description: Server-side anti-cheat for Paper and Folia
+author: DraftierMovie
+website: https://github.com/Sumox-Studios/Verdict
+api-version: "26.2"
+folia-supported: true
+
+permissions:
+  verdict.command.version:
+    description: Allows /verdict version
+    default: op
+  verdict.command.reload:
+    description: Allows /verdict reload
+    default: op

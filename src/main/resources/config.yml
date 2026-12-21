@@ -1,0 +1,6 @@
+# Verdict configuration. Apply changes with /verdict reload.
+
+messages:
+  # Shown before every Verdict command reply. Uses MiniMessage formatting:
+  # https://docs.papermc.io/adventure/minimessage/format/
+  prefix: "<gray>[<red>Verdict</red>]</gray> "
