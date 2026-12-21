@@ -1,0 +1,53 @@
+name: Bug report
+description: Something in Verdict is broken, such as an error, crash or command problem.
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If a legitimate player was flagged, use the false positive form instead.
+        If you can crash or exploit a server through Verdict, [report it privately](https://github.com/Sumox-Studios/Verdict/security/advisories/new).
+  - type: input
+    id: verdict-version
+    attributes:
+      label: Verdict version
+      description: Run `/verdict version`. If you built it yourself, add the commit.
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Server software and version
+      description: Run `/version`.
+      placeholder: Paper 26.2 build 135
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Also say what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Paste errors or the full server log. Remove IP addresses and other private details first.
+      render: text
+  - type: input
+    id: plugins
+    attributes:
+      label: Other plugins
+      description: Run `/plugins`.

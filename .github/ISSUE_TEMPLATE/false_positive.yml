@@ -1,0 +1,75 @@
+name: False positive
+description: Verdict flagged a player who wasn't cheating.
+title: "[False positive] "
+labels: [bug]
+body:
+  - type: input
+    id: verdict-version
+    attributes:
+      label: Verdict version
+      description: Run `/verdict version`. If you built it yourself, add the commit.
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Server software and version
+      description: Run `/version`.
+      placeholder: Folia 26.3 build 31
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: Client version
+      description: Include the mod loader and mods, if any.
+      placeholder: 26.2, Fabric with Sodium
+    validations:
+      required: true
+  - type: input
+    id: ping
+    attributes:
+      label: Player's ping
+      placeholder: 80 ms
+    validations:
+      required: true
+  - type: input
+    id: tps
+    attributes:
+      label: Server TPS
+      description: Run `/tps`.
+      placeholder: "20.0"
+    validations:
+      required: true
+  - type: input
+    id: check
+    attributes:
+      label: Check name
+      description: The check that flagged the player, as shown in the alert.
+    validations:
+      required: true
+  - type: textarea
+    id: plugins
+    attributes:
+      label: Other plugins
+      description: Run `/plugins`. Plugins that change movement, combat or packets matter most.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What was the player doing when they were flagged?
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Video or logs
+      description: Drag a video in here or paste the alerts. Remove IP addresses and other private details first.
+    validations:
+      required: true

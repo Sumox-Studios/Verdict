@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a working bypass or security problem privately
+    url: https://github.com/Sumox-Studios/Verdict/security/advisories/new
+    about: Don't post these in public. Only you and the maintainers can see a private report.

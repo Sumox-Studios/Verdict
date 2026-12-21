@@ -1,0 +1,48 @@
+name: Bypass report
+description: Tell us a cheat isn't being caught, without explaining how to do it.
+title: "[Bypass] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## Don't post working bypasses here
+
+        Issues are public. If you know how to get past a check, [report it privately](https://github.com/Sumox-Studios/Verdict/security/advisories/new) instead. [SECURITY.md](https://github.com/Sumox-Studios/Verdict/blob/main/SECURITY.md) explains how.
+
+        Only use this form for general reports, such as "speed cheats aren't flagged on ice". Leave out client names, settings, code and videos that show how it's done.
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before you post
+      options:
+        - label: This report doesn't explain how to do a working bypass.
+          required: true
+  - type: input
+    id: verdict-version
+    attributes:
+      label: Verdict version
+      description: Run `/verdict version`. If you built it yourself, add the commit.
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Server software and version
+      description: Run `/version`.
+      placeholder: Paper 26.2 build 135
+    validations:
+      required: true
+  - type: input
+    id: category
+    attributes:
+      label: Type of cheat or check name
+      placeholder: Speed
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What isn't being caught?
+      description: Keep it general. Put the details in a private report.
+    validations:
+      required: true
