@@ -66,3 +66,10 @@ Don't post working bypasses or security problems in public. Report them privatel
 ## Roadmap
 
 See [ROADMAP.md](ROADMAP.md).
+
+## License
+
+Copyright (C) 2026 DraftierMovie
+
+Verdict is licensed under the [GNU General Public License v3.0](LICENSE). If you distribute a modified version, you must
+share its source code under the same license.
