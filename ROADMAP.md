@@ -6,7 +6,7 @@ is ticked.
 ## 0. Setup
 
 - [x] Repository
-- [ ] CI
+- [x] CI
 - [x] Lint
 - [x] Plugin skeleton
 
