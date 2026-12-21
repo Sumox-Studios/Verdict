@@ -1,2 +1,7 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Use LF everywhere so formatting checks agree on every OS
+* text=auto eol=lf
+*.bat text eol=crlf
+*.jar binary
