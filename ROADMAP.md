@@ -24,7 +24,14 @@ is ticked.
 **Done when:** a test check can read packets, raise a player's violation level and alert staff on both platforms without
 thread errors.
 
-## 2. Movement
+## 2. Anti-ESP
+
+- [ ] Hide players and other entities that a player can't see
+- [ ] Hide containers and other block entities that a player can't see
+
+**Done when:** a client with ESP can't show hidden targets in testing, and normal players don't see anything pop in late.
+
+## 3. Movement
 
 - [ ] Prediction engine
 - [ ] Speed
@@ -35,7 +42,7 @@ thread errors.
 
 **Done when:** each check catches its cheat in testing, and normal movement does not cause setbacks.
 
-## 3. Combat
+## 4. Combat
 
 - [ ] Reach
 - [ ] Aim
@@ -45,7 +52,7 @@ thread errors.
 
 **Done when:** each check catches its cheat in testing, and legitimate players with high ping are not flagged.
 
-## 4. World and packets
+## 5. World and packets
 
 - [ ] Scaffold
 - [ ] Fast break
@@ -54,7 +61,7 @@ thread errors.
 
 **Done when:** each check catches its cheat in testing, and normal building, mining and inventory use are not flagged.
 
-## 5. Staff tools
+## 6. Staff tools
 
 - [ ] Logs
 - [ ] Punishments
@@ -63,7 +70,7 @@ thread errors.
 
 **Done when:** staff can review a player's history, punishments are configurable, and another plugin can use the API.
 
-## 6. Release
+## 7. Release
 
 - [ ] False-positive testing
 - [ ] Performance benchmarks
