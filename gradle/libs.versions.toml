@@ -1,0 +1,22 @@
+[versions]
+java = "25"
+# Compile against the oldest supported release so one jar runs on every supported server.
+paper-api = "26.2.build.135-stable"
+# Minecraft versions used by the local test servers.
+paper-server = "26.2"
+folia-server = "26.3"
+junit = "6.1.3"
+checkstyle = "14.5.0"
+palantir-java-format = "2.103.0"
+run-paper = "3.2.0"
+spotless = "8.12.0"
+
+[libraries]
+paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper-api" }
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+
+[plugins]
+run-paper = { id = "xyz.jpenilla.run-paper", version.ref = "run-paper" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
