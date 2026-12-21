@@ -44,6 +44,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
+          # Both jobs share one cache entry, so only lint saves it.
+          cache-read-only: true
       - name: Build and test
         run: ./gradlew assemble test
       - name: Upload the plugin jar
