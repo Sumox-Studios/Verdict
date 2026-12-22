@@ -1,6 +1,7 @@
 package net.sumox.verdict.testplugin;
 
 import com.mojang.brigadier.Command;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -29,8 +30,30 @@ public final class VerdictTestPlugin extends JavaPlugin {
                                         .then(Commands.literal("world")
                                                 .then(Commands.argument("player", ArgumentTypes.player())
                                                         .executes(this::compareWorld)))
+                                        .then(Commands.literal("grant")
+                                                .then(Commands.argument("player", ArgumentTypes.player())
+                                                        .then(Commands.argument("permission", StringArgumentType.word())
+                                                                .executes(this::grant))))
                                         .build()));
         getLogger().warning("The arm swing test check is loaded. Never use this plugin on a real server");
+    }
+
+    /** Gives a permission until the player leaves, so no permission plugin is needed. */
+    private int grant(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        Player player = context.getArgument("player", PlayerSelectorArgumentResolver.class)
+                .resolve(context.getSource())
+                .getFirst();
+        String permission = StringArgumentType.getString(context, "permission");
+        getPlugin(VerdictPlugin.class)
+                .scheduler()
+                .runForEntity(
+                        player,
+                        () -> {
+                            player.addAttachment(this, permission, true);
+                            getLogger().info("Granted " + permission + " to " + player.getName());
+                        },
+                        null);
+        return Command.SINGLE_SUCCESS;
     }
 
     private int compareWorld(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {

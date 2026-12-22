@@ -24,20 +24,16 @@ public record CheckSet(List<CheckRunner> runners) {
      * @return the checks that are enabled now
      */
     public CheckSet configure(List<CheckType> types, VerdictConfig config) {
-        long graceNanos = config.exemptionGrace().toNanos();
-        long cooldownNanos = config.alerts().cooldown().toNanos();
         List<CheckRunner> enabled = new ArrayList<>();
         for (CheckType type : types) {
-            CheckSettings settings = config.check(type);
-            if (!settings.enabled()) {
-                continue;
+            if (config.check(type).enabled()) {
+                CheckRunner runner = runners.stream()
+                        .filter(existing -> existing.type().equals(type))
+                        .findFirst()
+                        .orElseGet(() -> new CheckRunner(type, config));
+                runner.configure(config);
+                enabled.add(runner);
             }
-            CheckRunner runner = runners.stream()
-                    .filter(existing -> existing.type().equals(type))
-                    .findFirst()
-                    .orElseGet(() -> new CheckRunner(type, settings, graceNanos, cooldownNanos));
-            runner.configure(settings, graceNanos, cooldownNanos);
-            enabled.add(runner);
         }
         return new CheckSet(enabled);
     }

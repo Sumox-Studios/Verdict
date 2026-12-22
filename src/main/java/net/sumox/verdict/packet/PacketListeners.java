@@ -9,12 +9,14 @@ import com.github.retrooper.packetevents.event.UserDisconnectEvent;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.packettype.PacketTypeCommon;
 import com.github.retrooper.packetevents.protocol.player.User;
+import java.time.Duration;
 import java.util.UUID;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import net.sumox.verdict.client.ClientConnection;
 import net.sumox.verdict.client.ClientConnections;
 import net.sumox.verdict.client.ClientState;
 import net.sumox.verdict.client.PacketTracker;
+import net.sumox.verdict.exemption.Exemption;
 import net.sumox.verdict.player.PlayerData;
 import net.sumox.verdict.player.PlayerManager;
 import net.sumox.verdict.player.PlayerSnapshot;
@@ -140,7 +142,7 @@ public final class PacketListeners {
                     || type == PacketType.Play.Server.FACE_PLAYER) {
                 PlayerData data = find(user);
                 if (data != null) {
-                    data.teleported(now);
+                    data.exempt(Exemption.TELEPORTED, now, Duration.ZERO);
                 }
             }
         }

@@ -110,7 +110,11 @@ public final class VerdictCommand {
             return 0;
         }
         reply(sender, Component.text("State of " + data.name() + "'s client", NamedTextColor.WHITE));
-        DebugReport.create(data, plugin.connections().sharedSections())
+        DebugReport.create(
+                        data,
+                        plugin.connections().sharedSections(),
+                        plugin.verdictConfig().exemptionGrace(),
+                        System.nanoTime())
                 .forEach((name, value) -> sender.sendMessage(Component.text(name + ": ", NamedTextColor.GRAY)
                         .append(Component.text(value, NamedTextColor.WHITE))));
         return Command.SINGLE_SUCCESS;

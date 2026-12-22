@@ -13,7 +13,38 @@ alerts:
   console: true
   # Shortest time between two alerts for the same player and check.
   cooldown-seconds: 3
+  # Most alerts per second for all players together. The rest is only counted.
+  max-per-second: 10
 
 exemptions:
   # How long checks stay off after a player joins, teleports, respawns, leaves a vehicle or stops being exempt.
   grace-seconds: 3
+
+setbacks:
+  # Moves players back to the last place where they stood safely, if a check has a setback-level.
+  # Off by default. Try the checks with only alerts first.
+  enabled: false
+
+punishments:
+  # Runs the punishment commands of the checks. Off by default. Try the checks with only alerts first.
+  enabled: false
+
+# Settings per check. Everything you leave out uses the default of that check.
+# Experimental checks only send alerts, no matter what you set here.
+#
+# checks:
+#   <check>:
+#     enabled: true
+#     # How many suspicious results are ignored before they count. Normal behaviour empties it again.
+#     buffer: 3
+#     # The violation level that alerts staff. The level goes up by 1 per violation.
+#     alert-level: 5
+#     # How fast the level drops.
+#     decay-per-second: 0.1
+#     # The level that moves the player back. 0 never does that.
+#     setback-level: 10
+#     # Console commands per level. Each one runs once, until the level is back at 0.
+#     # Placeholders: <player>, <check>, <level>
+#     punishments:
+#       20:
+#         - "kick <player> Unfair advantage"

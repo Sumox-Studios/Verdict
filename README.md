@@ -58,6 +58,7 @@ server. It adds:
 
 - `swing-test`, a check that flags more than 30 arm swings per second
 - `/verdicttest world <player>`, which compares what Verdict thinks the player sees with the real blocks
+- `/verdicttest grant <player> <permission>`, which gives a permission until the player leaves
 
 ## Commands and permissions
 
@@ -66,15 +67,23 @@ server. It adds:
 | `/verdict version`        | Shows the Verdict version and server platform             | `verdict.command.version` | Operators |
 | `/verdict reload`         | Reloads `config.yml` and keeps player data and violations | `verdict.command.reload`  | Operators |
 | `/verdict alerts`         | Turns your own alerts on or off until you rejoin          | `verdict.alerts`          | Operators |
-| `/verdict debug <player>` | Shows what Verdict knows about the player's client        | `verdict.admin`           | Operators |
+| `/verdict debug <player>` | Shows the player's client state, exemptions and levels    | `verdict.admin`           | Operators |
 
-Players with `verdict.alerts` also receive alerts. Players with `verdict.bypass` are never checked. Nobody has that one by
-default, not even operators.
+Players with `verdict.alerts` also receive alerts. Hover over an alert for the details.
+
+Players with `verdict.bypass` are never checked. `verdict.bypass.<check>` does the same for a single check. Nobody has
+these by default, not even operators.
+
+## Configuration
+
+Every setting is explained in `plugins/Verdict/config.yml`. By default, Verdict only sends alerts. Moving players back and
+running punishment commands both have to be turned on, for the server and for each check. Experimental checks never do
+either.
 
 ## How it works
 
 [docs/threads.md](docs/threads.md) explains which thread owns which data and how Verdict knows what a client has seen.
-Read it before writing a check.
+Read it before writing a check, and then [docs/checks.md](docs/checks.md).
 
 ## Reporting bugs
 

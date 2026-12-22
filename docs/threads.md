@@ -9,6 +9,7 @@ both, so there is no separate code for either.
 | Checks, violation levels and exemptions of a player  | `PlayerData`          | The monitor of the player's `ClientState` |
 | Permissions, items and other server state            | `PlayerSnapshot`      | Nobody: immutable, replaced every tick   |
 | Chunk sections                                       | `BlockSection`        | Nobody: immutable, shared by all players |
+| Places to move players back to                       | `SetbackService`      | The region thread that owns the player   |
 | Settings                                             | `VerdictConfig`       | Nobody: immutable, replaced on reload    |
 | The real world, entities and players                 | Bukkit                | The region thread that owns them         |
 

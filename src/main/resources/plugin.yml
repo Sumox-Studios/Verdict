@@ -23,5 +23,5 @@ permissions:
     description: Receives alerts and allows /verdict alerts
     default: op
   verdict.bypass:
-    description: Never checked by Verdict
+    description: Never checked by Verdict. verdict.bypass.<check> does this for a single check
     default: false

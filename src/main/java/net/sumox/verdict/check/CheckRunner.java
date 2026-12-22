@@ -1,6 +1,10 @@
 package net.sumox.verdict.check;
 
-import com.github.retrooper.packetevents.event.PacketReceiveEvent;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import net.sumox.verdict.config.VerdictConfig;
 import net.sumox.verdict.exemption.ExemptionTracker;
 import net.sumox.verdict.violation.Violation;
 import net.sumox.verdict.violation.ViolationLevel;
@@ -10,52 +14,88 @@ import org.jspecify.annotations.Nullable;
 public final class CheckRunner {
     private final CheckType type;
     private final Check check;
-    private final ViolationLevel level;
+    private final CheckBuffer buffer = new CheckBuffer();
+    private final ViolationLevel level = new ViolationLevel();
+    // Levels whose commands already ran, so a level that goes up and down doesn't run them again and again.
+    private final Set<Double> punished = new HashSet<>();
     private CheckSettings settings;
     private long graceNanos;
     private long cooldownNanos;
+    private boolean setbacks;
+    private boolean punishments;
     private boolean alerted;
     private long lastAlertAt;
-    private boolean failed;
+    private boolean suspicious;
+    private long lastSuspiciousAt;
+    private boolean crashed;
 
-    CheckRunner(CheckType type, CheckSettings settings, long graceNanos, long cooldownNanos) {
+    CheckRunner(CheckType type, VerdictConfig config) {
         this.type = type;
         this.check = type.factory().get();
-        this.settings = settings;
-        this.graceNanos = graceNanos;
-        this.cooldownNanos = cooldownNanos;
-        this.level = new ViolationLevel(settings.decayPerSecond());
+        this.settings = config.check(type);
+        configure(config);
     }
 
     /** Changes the settings, but keeps the violation level and what the check has seen so far. */
-    void configure(CheckSettings settings, long graceNanos, long cooldownNanos) {
-        this.settings = settings;
-        this.graceNanos = graceNanos;
-        this.cooldownNanos = cooldownNanos;
+    void configure(VerdictConfig config) {
+        settings = config.check(type);
+        graceNanos = config.exemptionGrace().toNanos();
+        cooldownNanos = config.alerts().cooldown().toNanos();
+        setbacks = config.setbacks() && !type.experimental();
+        punishments = config.punishments() && !type.experimental();
         level.setDecayPerSecond(settings.decayPerSecond());
     }
 
     /**
      * Checks a packet.
      *
-     * @return a violation if staff should be alerted now, otherwise null
+     * @return a violation if something has to be done now, otherwise null
      */
-    public @Nullable Violation process(PacketReceiveEvent event, ExemptionTracker exemptions, long now) {
-        if (exemptions.isExempt(type.exemptions(), now, graceNanos)) {
+    public @Nullable Violation process(CheckContext context, ExemptionTracker exemptions) {
+        long now = context.now();
+        if (exemptions.isExempt(type, now, graceNanos)) {
             check.reset();
+            buffer.clear();
             return null;
         }
-        String details = check.inspect(event, now);
+        Check.Outcome outcome = check.run(context);
+        if (outcome.passed()) {
+            buffer.pass();
+        }
+        String details = outcome.failure();
         if (details == null) {
             return null;
         }
-        double current = level.increase(now);
-        if (current < settings.alertLevel() || (alerted && now - lastAlertAt < cooldownNanos)) {
+        suspicious = true;
+        lastSuspiciousAt = now;
+        if (!buffer.fail(settings.buffer())) {
             return null;
         }
-        alerted = true;
-        lastAlertAt = now;
-        return new Violation(type.name(), current, details);
+        if (level.get(now) == 0) {
+            punished.clear();
+        }
+        double current = level.increase(now);
+        boolean alert = current >= settings.alertLevel() && (!alerted || now - lastAlertAt >= cooldownNanos);
+        if (alert) {
+            alerted = true;
+            lastAlertAt = now;
+        }
+        boolean setback = setbacks && settings.setbackLevel() > 0 && current >= settings.setbackLevel();
+        List<String> commands = punishments ? duePunishments(current) : List.of();
+        if (!alert && !setback && commands.isEmpty()) {
+            return null;
+        }
+        return new Violation(type, current, details, alert, setback, commands);
+    }
+
+    private List<String> duePunishments(double current) {
+        List<String> commands = new ArrayList<>();
+        settings.punishments().headMap(current, true).forEach((threshold, lines) -> {
+            if (punished.add(threshold)) {
+                commands.addAll(lines);
+            }
+        });
+        return List.copyOf(commands);
     }
 
     /**
@@ -65,16 +105,23 @@ public final class CheckRunner {
      */
     public boolean recordFailure() {
         check.reset();
-        boolean first = !failed;
-        failed = true;
+        buffer.clear();
+        boolean first = !crashed;
+        crashed = true;
         return first;
     }
 
-    CheckType type() {
-        return type;
+    /** Whether the check saw anything suspicious in the given time, even if the buffer ignored it. */
+    public boolean isSuspicious(long now, long durationNanos) {
+        return suspicious && now - lastSuspiciousAt <= durationNanos;
     }
 
-    public String name() {
-        return type.name();
+    /** The violation level right now. */
+    public double level(long now) {
+        return level.get(now);
+    }
+
+    public CheckType type() {
+        return type;
     }
 }

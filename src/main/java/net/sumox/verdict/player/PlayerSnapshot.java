@@ -1,5 +1,9 @@
 package net.sumox.verdict.player;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import net.sumox.verdict.check.CheckType;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -10,7 +14,8 @@ import org.bukkit.inventory.PlayerInventory;
  * A read-only copy of player state that checks may read from any thread.
  *
  * @param capturedAt when it was taken, from {@link System#nanoTime()}
- * @param bypass whether the player has the bypass permission
+ * @param bypass whether the player has the permission to bypass everything
+ * @param bypassedChecks the IDs of the checks the player has a bypass permission for
  * @param receivesAlerts whether the player has the alerts permission
  * @param creativeOrSpectator whether the player is in creative or spectator mode
  * @param flightAllowed whether the player is allowed to fly
@@ -23,6 +28,7 @@ import org.bukkit.inventory.PlayerInventory;
 public record PlayerSnapshot(
         long capturedAt,
         boolean bypass,
+        Set<String> bypassedChecks,
         boolean receivesAlerts,
         boolean creativeOrSpectator,
         boolean flightAllowed,
@@ -36,13 +42,18 @@ public record PlayerSnapshot(
 
     private static final int HOTBAR_SIZE = 9;
 
+    public PlayerSnapshot {
+        bypassedChecks = Set.copyOf(bypassedChecks);
+    }
+
     /** Copies the state of a player. Only call this on the thread that owns the player. */
-    public static PlayerSnapshot capture(Player player, long now) {
+    public static PlayerSnapshot capture(Player player, List<CheckType> checks, long now) {
         GameMode gameMode = player.getGameMode();
         PlayerInventory inventory = player.getInventory();
         return new PlayerSnapshot(
                 now,
                 player.hasPermission(BYPASS_PERMISSION),
+                bypassedChecks(player, checks),
                 player.hasPermission(ALERTS_PERMISSION),
                 gameMode == GameMode.CREATIVE || gameMode == GameMode.SPECTATOR,
                 player.getAllowFlight(),
@@ -51,6 +62,16 @@ public record PlayerSnapshot(
                 inventory.getItemInMainHand().getType(),
                 inventory.getItemInOffHand().getType(),
                 canPlaceInAir(inventory));
+    }
+
+    private static Set<String> bypassedChecks(Player player, List<CheckType> checks) {
+        Set<String> bypassed = new HashSet<>();
+        for (CheckType check : checks) {
+            if (player.hasPermission(check.bypassPermission())) {
+                bypassed.add(check.id());
+            }
+        }
+        return bypassed;
     }
 
     /** Looks at the whole hotbar, because the player can switch slots before the next snapshot. */

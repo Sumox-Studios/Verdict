@@ -10,13 +10,15 @@ public final class ViolationLevel {
     private double level;
     private long updatedAt;
 
-    public ViolationLevel(double decayPerSecond) {
-        this.decayPerSecond = decayPerSecond;
-    }
-
     /** Changes how fast the level drops, without changing the level itself. */
     public void setDecayPerSecond(double decayPerSecond) {
         this.decayPerSecond = decayPerSecond;
+    }
+
+    /** The level right now. */
+    public double get(long now) {
+        // At level 0 there is nothing to decay, and updatedAt may not be set yet.
+        return level == 0 ? 0 : Math.max(0, level - (now - updatedAt) / NANOS_PER_SECOND * decayPerSecond);
     }
 
     /**
@@ -26,9 +28,7 @@ public final class ViolationLevel {
      * @return the new level
      */
     public double increase(long now) {
-        double secondsPassed = (now - updatedAt) / NANOS_PER_SECOND;
-        // At level 0 there is nothing to decay, and updatedAt may not be set yet.
-        level = level > 0 ? Math.max(0, level - secondsPassed * decayPerSecond) + 1 : 1;
+        level = get(now) + 1;
         updatedAt = now;
         return level;
     }

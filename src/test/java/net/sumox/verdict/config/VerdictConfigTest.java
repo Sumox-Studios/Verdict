@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.sumox.verdict.check.CheckSettings;
@@ -48,13 +50,24 @@ class VerdictConfigTest {
                   format: '<player>'
                   console: false
                   cooldown-seconds: 0.5
+                  max-per-second: 4
                 exemptions:
                   grace-seconds: 7
+                setbacks:
+                  enabled: true
+                punishments:
+                  enabled: true
                 checks:
                   swing-test:
                     enabled: false
+                    buffer: 1.5
                     alert-level: 9
                     decay-per-second: 0.25
+                    setback-level: 12
+                    punishments:
+                      20:
+                        - kick <player>
+                        - say bye
                 """);
 
         assertEquals(Component.text("AC", NamedTextColor.RED), config.prefix());
@@ -62,7 +75,13 @@ class VerdictConfigTest {
         assertEquals(false, config.alerts().console());
         assertEquals(Duration.ofMillis(500), config.alerts().cooldown());
         assertEquals(Duration.ofSeconds(7), config.exemptionGrace());
-        assertEquals(new CheckSettings(false, 9, 0.25), config.check(TYPE));
+        assertEquals(4, config.alerts().maxPerSecond());
+        assertEquals(true, config.setbacks());
+        assertEquals(true, config.punishments());
+        assertEquals(
+                new CheckSettings(
+                        false, 1.5, 9, 0.25, 12, new TreeMap<>(Map.of(20.0, List.of("kick <player>", "say bye")))),
+                config.check(TYPE));
     }
 
     @ParameterizedTest
@@ -76,6 +95,10 @@ class VerdictConfigTest {
                 "exemptions: {grace-seconds: .nan}",
                 "exemptions: {grace-seconds: 1.0e+300}",
                 "checks: {swing-test: {alert-level: high}}",
+                "checks: {swing-test: {punishments: [kick]}}",
+                "checks: {swing-test: {punishments: {often: [kick]}}}",
+                "checks: {swing-test: {punishments: {0: [kick]}}}",
+                "checks: {swing-test: {punishments: {5: kick}}}",
             })
     void rejectsInvalidValues(String contents) {
         assertThrows(InvalidConfigurationException.class, () -> parse(contents));

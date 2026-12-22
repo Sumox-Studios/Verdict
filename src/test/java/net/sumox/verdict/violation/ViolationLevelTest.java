@@ -10,7 +10,11 @@ class ViolationLevelTest {
     // nanoTime can be negative and can overflow, so start close to the edge.
     private static final long START = Long.MAX_VALUE - SECOND;
 
-    private final ViolationLevel level = new ViolationLevel(0.5);
+    private final ViolationLevel level = new ViolationLevel();
+
+    ViolationLevelTest() {
+        level.setDecayPerSecond(0.5);
+    }
 
     @Test
     void goesUpByOnePerViolation() {

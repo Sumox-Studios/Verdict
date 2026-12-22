@@ -6,11 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.UUID;
+import net.sumox.verdict.check.CheckRegistry;
 import net.sumox.verdict.config.VerdictConfig;
 import org.junit.jupiter.api.Test;
 
 class PlayerManagerTest {
-    private final PlayerManager players = new PlayerManager(VerdictConfig.DEFAULTS);
+    private final PlayerManager players = new PlayerManager(new CheckRegistry(), VerdictConfig.DEFAULTS);
     private final UUID uuid = UUID.randomUUID();
 
     private PlayerData join(Object connection) {

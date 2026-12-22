@@ -6,6 +6,7 @@ import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.io.IOException;
 import java.util.logging.Level;
 import net.sumox.verdict.alert.AlertService;
+import net.sumox.verdict.check.CheckRegistry;
 import net.sumox.verdict.check.CheckType;
 import net.sumox.verdict.client.ClientConnections;
 import net.sumox.verdict.command.VerdictCommand;
@@ -14,8 +15,14 @@ import net.sumox.verdict.packet.PacketListeners;
 import net.sumox.verdict.platform.Platform;
 import net.sumox.verdict.player.PlayerListener;
 import net.sumox.verdict.player.PlayerManager;
+import net.sumox.verdict.punishment.PunishmentService;
 import net.sumox.verdict.scheduler.VerdictScheduler;
+import net.sumox.verdict.setback.SetbackService;
+import net.sumox.verdict.violation.ViolationHandler;
 import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.permissions.Permission;
+import org.bukkit.permissions.PermissionDefault;
+import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jspecify.annotations.Nullable;
 
@@ -23,7 +30,8 @@ import org.jspecify.annotations.Nullable;
 public final class VerdictPlugin extends JavaPlugin {
     private final Platform platform = Platform.detect(ServerBuildInfo.buildInfo()::isBrandCompatible);
     private final VerdictScheduler scheduler = new VerdictScheduler(this);
-    private final PlayerManager players = new PlayerManager(VerdictConfig.DEFAULTS);
+    private final CheckRegistry checks = new CheckRegistry();
+    private final PlayerManager players = new PlayerManager(checks, VerdictConfig.DEFAULTS);
     private final ClientConnections connections = new ClientConnections();
     private @Nullable PacketListeners packetListeners;
 
@@ -40,10 +48,17 @@ public final class VerdictPlugin extends JavaPlugin {
         }
 
         AlertService alerts = new AlertService(players, scheduler, this::verdictConfig, getComponentLogger());
-        packetListeners = new PacketListeners(players, connections, alerts, getComponentLogger());
+        SetbackService setbacks = new SetbackService(scheduler, getComponentLogger());
+        getServer().getPluginManager().registerEvents(setbacks, this);
+        ViolationHandler violations = new ViolationHandler(
+                alerts,
+                setbacks,
+                new PunishmentService(getServer(), scheduler, getComponentLogger()),
+                getComponentLogger());
+        packetListeners = new PacketListeners(players, connections, violations, getComponentLogger());
         packetListeners.register(PacketEvents.getAPI().getEventManager());
 
-        PlayerListener playerListener = new PlayerListener(players, connections, scheduler);
+        PlayerListener playerListener = new PlayerListener(players, connections, checks, setbacks, scheduler);
         getServer().getPluginManager().registerEvents(playerListener, this);
         // Only finds players if Verdict is enabled while the server is running.
         getServer().getOnlinePlayers().forEach(playerListener::track);
@@ -77,7 +92,7 @@ public final class VerdictPlugin extends JavaPlugin {
      * @throws InvalidConfigurationException if the file is not valid
      */
     public synchronized void reloadVerdictConfig() throws IOException, InvalidConfigurationException {
-        VerdictConfig loaded = VerdictConfig.load(getDataPath().resolve("config.yml"), players.checkTypes());
+        VerdictConfig loaded = VerdictConfig.load(getDataPath().resolve("config.yml"), checks.all());
         config = loaded;
         players.applyConfig(loaded);
     }
@@ -85,10 +100,16 @@ public final class VerdictPlugin extends JavaPlugin {
     /**
      * Adds a check and reads its settings from config.yml. Only for Verdict's own test plugin, this is not a stable API.
      *
-     * @throws IllegalArgumentException if there already is a check with that name
+     * @throws IllegalArgumentException if there already is a check with that ID
      */
     public synchronized void registerCheck(CheckType type) {
-        players.register(type);
+        checks.register(type);
+        // Operators have every permission the server doesn't know, and nobody may bypass a check by accident.
+        PluginManager plugins = getServer().getPluginManager();
+        if (plugins.getPermission(type.bypassPermission()) == null) {
+            plugins.addPermission(new Permission(
+                    type.bypassPermission(), "Never checked by " + type.displayName(), PermissionDefault.FALSE));
+        }
         try {
             reloadVerdictConfig();
         } catch (IOException | InvalidConfigurationException e) {

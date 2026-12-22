@@ -2,8 +2,12 @@ package net.sumox.verdict.player;
 
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import net.sumox.verdict.check.CheckContext;
 import net.sumox.verdict.check.CheckRunner;
 import net.sumox.verdict.check.CheckSet;
 import net.sumox.verdict.check.CheckType;
@@ -66,25 +70,54 @@ public final class PlayerData {
     }
 
     private void runChecks(PacketReceiveEvent event, long now, CheckObserver observer) {
+        CheckContext context = new CheckContext(event, client, now);
         for (CheckRunner runner : checks.runners()) {
             try {
-                Violation violation = runner.process(event, exemptions, now);
+                Violation violation = runner.process(context, exemptions);
                 if (violation != null) {
-                    observer.onAlert(this, violation);
+                    observer.onViolation(this, violation);
                 }
             } catch (RuntimeException e) {
                 // A broken check must never disconnect the player or stop the other checks.
                 if (runner.recordFailure()) {
-                    observer.onFailure(this, runner.name(), e);
+                    observer.onFailure(this, runner.type(), e);
                 }
             }
         }
     }
 
-    /** Records that the server moved the player. */
-    public void teleported(long now) {
+    /** Exempts the player for some time. The grace time from the config is added to it. */
+    public void exempt(Exemption reason, long now, Duration duration) {
         synchronized (client) {
-            exemptions.mark(Exemption.TELEPORTED, now);
+            exemptions.grant(reason, now, duration.toNanos());
+        }
+    }
+
+    /** The exemptions that apply right now, and how many nanoseconds each of them still lasts. */
+    public Map<Exemption, Long> activeExemptions(long now, Duration grace) {
+        synchronized (client) {
+            return exemptions.active(now, grace.toNanos());
+        }
+    }
+
+    /** The violation levels above 0, by check. */
+    public Map<CheckType, Double> violationLevels(long now) {
+        synchronized (client) {
+            Map<CheckType, Double> levels = new LinkedHashMap<>();
+            for (CheckRunner runner : checks.runners()) {
+                double level = runner.level(now);
+                if (level > 0) {
+                    levels.put(runner.type(), level);
+                }
+            }
+            return levels;
+        }
+    }
+
+    /** Whether no check saw anything suspicious for the given time, not even something the buffer ignored. */
+    public boolean isCleanSince(long now, Duration duration) {
+        synchronized (client) {
+            return checks.runners().stream().noneMatch(runner -> runner.isSuspicious(now, duration.toNanos()));
         }
     }
 
@@ -150,8 +183,8 @@ public final class PlayerData {
 
     /** Receives the results of the checks. Called on the player's network thread. */
     public interface CheckObserver {
-        void onAlert(PlayerData data, Violation violation);
+        void onViolation(PlayerData data, Violation violation);
 
-        void onFailure(PlayerData data, String check, RuntimeException error);
+        void onFailure(PlayerData data, CheckType check, RuntimeException error);
     }
 }

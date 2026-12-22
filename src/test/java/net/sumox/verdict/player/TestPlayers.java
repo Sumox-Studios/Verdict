@@ -2,6 +2,7 @@ package net.sumox.verdict.player;
 
 import com.github.retrooper.packetevents.protocol.player.ClientVersion;
 import java.lang.reflect.Proxy;
+import java.util.Set;
 import java.util.UUID;
 import net.sumox.verdict.client.ClientState;
 import net.sumox.verdict.world.SectionCache;
@@ -18,7 +19,7 @@ final class TestPlayers {
 
     static PlayerSnapshot snapshot(long now, boolean receivesAlerts) {
         return new PlayerSnapshot(
-                now, false, receivesAlerts, false, false, false, false, Material.AIR, Material.AIR, false);
+                now, false, Set.of(), receivesAlerts, false, false, false, false, Material.AIR, Material.AIR, false);
     }
 
     static Player player(UUID uuid) {

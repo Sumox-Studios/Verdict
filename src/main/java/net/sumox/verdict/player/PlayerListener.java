@@ -3,9 +3,11 @@ package net.sumox.verdict.player;
 import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent;
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.protocol.player.User;
+import net.sumox.verdict.check.CheckRegistry;
 import net.sumox.verdict.client.ClientConnection;
 import net.sumox.verdict.client.ClientConnections;
 import net.sumox.verdict.scheduler.VerdictScheduler;
+import net.sumox.verdict.setback.SetbackService;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -17,11 +19,20 @@ import org.bukkit.event.player.PlayerQuitEvent;
 public final class PlayerListener implements Listener {
     private final PlayerManager players;
     private final ClientConnections connections;
+    private final CheckRegistry checks;
+    private final SetbackService setbacks;
     private final VerdictScheduler scheduler;
 
-    public PlayerListener(PlayerManager players, ClientConnections connections, VerdictScheduler scheduler) {
+    public PlayerListener(
+            PlayerManager players,
+            ClientConnections connections,
+            CheckRegistry checks,
+            SetbackService setbacks,
+            VerdictScheduler scheduler) {
         this.players = players;
         this.connections = connections;
+        this.checks = checks;
+        this.setbacks = setbacks;
         this.scheduler = scheduler;
     }
 
@@ -66,7 +77,8 @@ public final class PlayerListener implements Listener {
                 task -> {
                     if (players.isTracked(data)) {
                         long now = System.nanoTime();
-                        data.setSnapshot(PlayerSnapshot.capture(player, now));
+                        data.setSnapshot(PlayerSnapshot.capture(player, checks.all(), now));
+                        setbacks.tick(player, data, now);
                         connection.tick(now);
                     } else {
                         task.cancel();

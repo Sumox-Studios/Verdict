@@ -1,6 +1,5 @@
 package net.sumox.verdict.testplugin;
 
-import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.packettype.PacketTypeCommon;
 import java.util.ArrayDeque;
@@ -8,6 +7,8 @@ import java.util.Deque;
 import java.util.EnumSet;
 import java.util.concurrent.TimeUnit;
 import net.sumox.verdict.check.Check;
+import net.sumox.verdict.check.CheckCategory;
+import net.sumox.verdict.check.CheckContext;
 import net.sumox.verdict.check.CheckSettings;
 import net.sumox.verdict.check.CheckType;
 import net.sumox.verdict.exemption.Exemption;
@@ -16,9 +17,16 @@ import org.jspecify.annotations.Nullable;
 /**
  * Counts arm swings to test the core on a real server. Not meant to catch cheaters.
  */
-public final class SwingTestCheck implements Check {
+public final class SwingTestCheck extends Check {
     public static final CheckType TYPE = new CheckType(
-            "swing-test", EnumSet.allOf(Exemption.class), new CheckSettings(true, 5, 1), SwingTestCheck::new);
+            "swing",
+            "test",
+            CheckCategory.COMBAT,
+            "Swings the arm more often than a normal client can.",
+            false,
+            EnumSet.allOf(Exemption.class),
+            CheckSettings.alertOnly(2, 5, 1),
+            SwingTestCheck::new);
 
     // A normal client swings at most once per tick, so 20 times per second.
     static final int MAX_SWINGS_PER_SECOND = 30;
@@ -27,13 +35,17 @@ public final class SwingTestCheck implements Check {
     private final Deque<Long> swings = new ArrayDeque<>();
 
     @Override
-    public @Nullable String inspect(PacketReceiveEvent event, long now) {
-        PacketTypeCommon type = event.getPacketType();
+    protected void inspect(CheckContext context) {
+        PacketTypeCommon type = context.event().getPacketType();
         // Minecraft 26.3 replaced the swing packet with a punch packet.
         if (type == PacketType.Play.Client.ANIMATION || type == PacketType.Play.Client.PUNCH) {
-            return swing(now);
+            String details = swing(context.now());
+            if (details == null) {
+                pass();
+            } else {
+                fail(details);
+            }
         }
-        return null;
     }
 
     @Nullable
@@ -46,7 +58,7 @@ public final class SwingTestCheck implements Check {
     }
 
     @Override
-    public void reset() {
+    protected void reset() {
         swings.clear();
     }
 }
