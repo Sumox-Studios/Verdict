@@ -53,19 +53,28 @@ Both servers use port 25565, so change `server-port` in one `server.properties` 
 Minecraft 26.3 turns the whitelist on by default. To join the Folia server, first type `whitelist add <your name>` in its
 console.
 
-The test servers also load `swing-test`, a check that flags more than 30 arm swings per second. It exists to test alerts
-and is never loaded on a normal server.
+The test servers also load `VerdictTest`, a separate plugin that only exists to test Verdict. Never use it on a real
+server. It adds:
+
+- `swing-test`, a check that flags more than 30 arm swings per second
+- `/verdicttest world <player>`, which compares what Verdict thinks the player sees with the real blocks
 
 ## Commands and permissions
 
-| Command            | What it does                                         | Permission                | Default   |
-|--------------------|------------------------------------------------------|---------------------------|-----------|
-| `/verdict version` | Shows the Verdict version and server platform        | `verdict.command.version` | Operators |
-| `/verdict reload`  | Reloads `config.yml` and clears all violation levels | `verdict.command.reload`  | Operators |
-| `/verdict alerts`  | Turns your own alerts on or off until you rejoin     | `verdict.alerts`          | Operators |
+| Command                   | What it does                                              | Permission                | Default   |
+|---------------------------|-----------------------------------------------------------|---------------------------|-----------|
+| `/verdict version`        | Shows the Verdict version and server platform             | `verdict.command.version` | Operators |
+| `/verdict reload`         | Reloads `config.yml` and keeps player data and violations | `verdict.command.reload`  | Operators |
+| `/verdict alerts`         | Turns your own alerts on or off until you rejoin          | `verdict.alerts`          | Operators |
+| `/verdict debug <player>` | Shows what Verdict knows about the player's client        | `verdict.admin`           | Operators |
 
 Players with `verdict.alerts` also receive alerts. Players with `verdict.bypass` are never checked. Nobody has that one by
 default, not even operators.
+
+## How it works
+
+[docs/threads.md](docs/threads.md) explains which thread owns which data and how Verdict knows what a client has seen.
+Read it before writing a check.
 
 ## Reporting bugs
 
