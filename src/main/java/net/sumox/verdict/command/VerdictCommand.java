@@ -10,8 +10,11 @@ import java.util.logging.Level;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.sumox.verdict.VerdictPlugin;
+import net.sumox.verdict.player.PlayerData;
+import net.sumox.verdict.player.PlayerSnapshot;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.entity.Player;
 
 /** The {@code /verdict} command. */
 public final class VerdictCommand {
@@ -32,13 +35,18 @@ public final class VerdictCommand {
     public LiteralCommandNode<CommandSourceStack> build() {
         return Commands.literal("verdict")
                 .requires(source -> source.getSender().hasPermission(VERSION_PERMISSION)
-                        || source.getSender().hasPermission(RELOAD_PERMISSION))
+                        || source.getSender().hasPermission(RELOAD_PERMISSION)
+                        || source.getSender().hasPermission(PlayerSnapshot.ALERTS_PERMISSION))
                 .then(Commands.literal("version")
                         .requires(source -> source.getSender().hasPermission(VERSION_PERMISSION))
                         .executes(this::version))
                 .then(Commands.literal("reload")
                         .requires(source -> source.getSender().hasPermission(RELOAD_PERMISSION))
                         .executes(this::reload))
+                .then(Commands.literal("alerts")
+                        .requires(source -> source.getSender() instanceof Player player
+                                && player.hasPermission(PlayerSnapshot.ALERTS_PERMISSION))
+                        .executes(this::alerts))
                 .build();
     }
 
@@ -63,6 +71,21 @@ public final class VerdictCommand {
                 reply(sender, Component.text("Reload failed, see the console", NamedTextColor.RED));
             }
         });
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private int alerts(CommandContext<CommandSourceStack> context) {
+        CommandSender sender = context.getSource().getSender();
+        PlayerData data = sender instanceof Player player ? plugin.players().get(player.getUniqueId()) : null;
+        if (data == null) {
+            reply(sender, Component.text("Verdict isn't tracking you, so you can't get alerts", NamedTextColor.RED));
+            return 0;
+        }
+        reply(
+                sender,
+                data.toggleAlerts()
+                        ? Component.text("Alerts on", NamedTextColor.GREEN)
+                        : Component.text("Alerts off until you rejoin", NamedTextColor.YELLOW));
         return Command.SINGLE_SUCCESS;
     }
 

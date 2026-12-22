@@ -4,3 +4,16 @@ messages:
   # Shown before every Verdict command reply. Uses MiniMessage formatting:
   # https://docs.papermc.io/adventure/minimessage/format/
   prefix: "<gray>[<red>Verdict</red>]</gray> "
+
+alerts:
+  # Sent to staff with the verdict.alerts permission. Uses MiniMessage formatting.
+  # Placeholders: <player>, <check>, <level>, <details>
+  format: "<white><player></white> <gray>failed</gray> <white><check></white> <gray>(level <level>, <details>)</gray>"
+  # Also write alerts to the console.
+  console: true
+  # Shortest time between two alerts for the same player and check.
+  cooldown-seconds: 3
+
+exemptions:
+  # How long checks stay off after a player joins, teleports, respawns, leaves a vehicle or stops being exempt.
+  grace-seconds: 3
