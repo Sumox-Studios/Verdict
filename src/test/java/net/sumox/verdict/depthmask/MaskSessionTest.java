@@ -347,7 +347,28 @@ class MaskSessionTest {
         }
         server.finishSearch(64);
         assertEquals(STONE, client.block(8, -10, 8));
+        // Then the whole view is searched again, and the delay of 10 seconds starts.
+        server.ticks(20, 64);
+        server.finishSearch(64);
         server.ticks(210, 64);
+        assertEquals(DEEPSLATE, client.block(8, -10, 8));
+    }
+
+    @Test
+    void searchFromThePreviousWorldIsIgnored() throws Exception {
+        FakeChunk shaft = new FakeChunk(0, 0).base();
+        shaft.dig(8, -30, 63, 8);
+        server.join(64);
+        shaft.send(server);
+        // The result is ready, but the player changes worlds before it is used.
+        server.ticks(6, 64);
+        Thread.sleep(200);
+        server.join(64);
+        sendWorld(0);
+
+        server.ticks(6, 64);
+        assertEquals(DEEPSLATE, client.block(8, -10, 8));
+        server.finishSearch(64);
         assertEquals(DEEPSLATE, client.block(8, -10, 8));
     }
 

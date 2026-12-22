@@ -66,6 +66,15 @@ final class MaskSession {
 
     private static final int PEARL_MARGIN = 8;
     private static final long SEARCH_NANOS = 5 * TICK_NANOS;
+    private static final double SEARCH_DISTANCE = 0.5;
+    /** Openings in chunks this close are searched more often than the others. */
+    private static final int CLOSE_CHUNKS = 4;
+
+    private static final long FAR_SEARCH_NANOS = 20 * TICK_NANOS;
+    private static final double FAR_SEARCH_DISTANCE = 4;
+    /** Someone who flies this far doesn't wait for the next regular search. */
+    private static final double FAR_SEARCH_NOW_DISTANCE = 8;
+
     private static final int MOVEMENT_SAMPLES = 5;
 
     // World events with a sound that players can hear from far away.
@@ -100,10 +109,16 @@ final class MaskSession {
 
     private boolean searching;
     private boolean blocksChanged;
+    private boolean closeBlocksChanged;
+    // Tells a result that is still wanted from one for the previous world.
+    private int searches;
     private long searchedAt;
     private long lastLightRefreshAt;
     private @Nullable Point searchedFrom;
+    private long farSearchedAt;
+    private @Nullable Point farSearchedFrom;
     private Set<SectionPosition> visible = Set.of();
+    private Set<SectionPosition> farVisible = Set.of();
 
     private long revealStartedAt = -1;
     private long lastRevealNanos = -1;
@@ -160,8 +175,13 @@ final class MaskSession {
         endPreview();
         view = null;
         movedAt = now;
+        searching = false;
+        searches++;
+        searchedAt = now - SEARCH_NANOS;
         searchedFrom = null;
+        farSearchedFrom = null;
         visible = Set.of();
+        farVisible = Set.of();
         revealStartedAt = -1;
     }
 
@@ -395,8 +415,11 @@ final class MaskSession {
 
     private void setBlock(MaskedChunk chunk, int blockX, int blockY, int blockZ, int state) {
         int old = chunk.setBlock(blockX, blockY, blockZ, state);
-        // Other changes can't open or close a view.
-        blocksChanged |= rules.opaque().test(old) != rules.opaque().test(state);
+        if (rules.opaque().test(old) != rules.opaque().test(state)) {
+            // Other changes can't open or close a view.
+            blocksChanged = true;
+            closeBlocksChanged |= distance(chunk) <= CLOSE_CHUNKS;
+        }
     }
 
     private boolean effect(PacketType.Play.Server type, PacketSendEvent event) {
@@ -791,58 +814,94 @@ final class MaskSession {
 
     // Openings
 
+    /**
+     * Looks for openings on another thread, if the player moved or blocks changed.
+     *
+     * <p>Close ones are checked often. For the others a few blocks hardly change what is visible, and the third person
+     * cameras around the player cover that already.
+     */
     private void search(long now) {
+        if (searching || now - searchedAt < SEARCH_NANOS) {
+            return;
+        }
         List<Point> eyes = eyes();
         Point eye = eyes.getFirst();
-        Point last = searchedFrom;
-        boolean moved = last == null
-                || Math.abs(last.x() - eye.x()) + Math.abs(last.y() - eye.y()) + Math.abs(last.z() - eye.z()) > 0.5;
-        if (searching || now - searchedAt < SEARCH_NANOS || !moved && !blocksChanged) {
+        boolean everywhere = hasMoved(farSearchedFrom, eye, FAR_SEARCH_NOW_DISTANCE)
+                || now - farSearchedAt >= FAR_SEARCH_NANOS
+                        && (blocksChanged || hasMoved(farSearchedFrom, eye, FAR_SEARCH_DISTANCE));
+        if (!everywhere && !closeBlocksChanged && !hasMoved(searchedFrom, eye, SEARCH_DISTANCE)) {
             return;
         }
         searching = true;
-        blocksChanged = false;
+        int id = ++searches;
+        closeBlocksChanged = false;
         searchedAt = now;
         searchedFrom = eye;
-        Map<Long, Column> columns = HashMap.newHashMap(chunks.size());
-        chunks.forEach((key, chunk) -> columns.put(key, chunk.column()));
-        OpeningFinder finder = finder(columns);
+        if (everywhere) {
+            blocksChanged = false;
+            farSearchedAt = now;
+            farSearchedFrom = eye;
+        }
+        Map<Long, Column> columns = new HashMap<>();
+        chunks.forEach((key, chunk) -> {
+            if (everywhere || distance(chunk) <= CLOSE_CHUNKS) {
+                columns.put(key, chunk.column());
+            }
+        });
         boolean accepted = owner.search(() -> {
             long start = System.nanoTime();
             Set<SectionPosition> found;
             try {
+                OpeningFinder finder = finder(columns);
                 found = finder.find(finder.cameras(eyes));
             } catch (RuntimeException e) {
-                ChannelHelper.runInEventLoop(user().getChannel(), () -> {
-                    synchronized (connection.state()) {
-                        fail(e);
-                    }
-                });
+                afterSearch(id, () -> fail(e));
                 return;
             }
             owner.stats().searched(System.nanoTime() - start);
-            ChannelHelper.runInEventLoop(user().getChannel(), () -> {
-                synchronized (connection.state()) {
-                    searching = false;
-                    replaceVisible(found, System.nanoTime());
-                }
-            });
+            afterSearch(id, () -> replaceVisible(found, everywhere, System.nanoTime()));
         });
         if (!accepted) {
             searching = false;
         }
     }
 
+    /** Runs something on the network thread, unless the player is in another world now. */
+    private void afterSearch(int id, Runnable action) {
+        ChannelHelper.runInEventLoop(user().getChannel(), () -> {
+            synchronized (connection.state()) {
+                if (id == searches) {
+                    searching = false;
+                    action.run();
+                }
+            }
+        });
+    }
+
+    private static boolean hasMoved(@Nullable Point from, Point to, double distance) {
+        return from == null
+                || Math.abs(from.x() - to.x()) + Math.abs(from.y() - to.y()) + Math.abs(from.z() - to.z()) > distance;
+    }
+
     /** Keeps the old result for a while, and the new one until the next search says something else. */
-    private void replaceVisible(Set<SectionPosition> found, long now) {
+    private void replaceVisible(Set<SectionPosition> found, boolean everywhere, long now) {
         long delay = rules.settings().remaskDelay().toNanos();
         for (SectionPosition position : visible) {
             markSeen(position, now + delay);
         }
-        for (SectionPosition position : found) {
-            markSeen(position, now + Long.MAX_VALUE / 2);
+        if (everywhere) {
+            for (SectionPosition position : farVisible) {
+                markSeen(position, now + delay);
+            }
+            farVisible = found;
         }
         visible = found;
+        for (SectionPosition position : visible) {
+            markSeen(position, now + Long.MAX_VALUE / 2);
+        }
+        for (SectionPosition position : farVisible) {
+            markSeen(position, now + Long.MAX_VALUE / 2);
+        }
     }
 
     private void markSeen(SectionPosition position, long until) {

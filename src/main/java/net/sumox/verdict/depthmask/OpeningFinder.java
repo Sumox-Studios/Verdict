@@ -27,16 +27,23 @@ final class OpeningFinder {
     /** How far the third person camera is from the head. */
     private static final double CAMERA_DISTANCE = 4;
 
+    /** From this distance in blocks, the few blocks between close cameras make no difference. */
+    private static final double FAR = 64;
+
     private static final int[] STEP_X = {0, 0, 0, 0, -1, 1};
     private static final int[] STEP_Y = {-1, 1, 0, 0, 0, 0};
     private static final int[] STEP_Z = {0, 0, -1, 1, 0, 0};
 
-    private final Map<Long, Column> columns;
+    // The chunks in a rectangle, because a search looks one up for almost every step.
+    private final @Nullable Column[] grid;
+    private final int gridX;
+    private final int gridZ;
+    private final int width;
+    private final int length;
     private final SectionGraph graph;
     private final IntPredicate opaque;
     private final int limit;
     private final double maxDistance;
-    private @Nullable Column lastColumn;
     private int steps;
 
     /**
@@ -47,7 +54,24 @@ final class OpeningFinder {
      * @param maxDistance how far away an opening can be, in blocks, or 0 for no limit
      */
     OpeningFinder(Map<Long, Column> columns, SectionGraph graph, IntPredicate opaque, int limit, double maxDistance) {
-        this.columns = columns;
+        int minX = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int minZ = Integer.MAX_VALUE;
+        int maxZ = Integer.MIN_VALUE;
+        for (Column column : columns.values()) {
+            minX = Math.min(minX, column.chunkX());
+            maxX = Math.max(maxX, column.chunkX());
+            minZ = Math.min(minZ, column.chunkZ());
+            maxZ = Math.max(maxZ, column.chunkZ());
+        }
+        this.gridX = minX;
+        this.gridZ = minZ;
+        this.width = columns.isEmpty() ? 0 : maxX - minX + 1;
+        this.length = columns.isEmpty() ? 0 : maxZ - minZ + 1;
+        this.grid = new Column[width * length];
+        for (Column column : columns.values()) {
+            grid[(column.chunkZ() - minZ) * width + column.chunkX() - minX] = column;
+        }
         this.graph = graph;
         this.opaque = opaque;
         this.limit = limit;
@@ -60,13 +84,26 @@ final class OpeningFinder {
     /** The position of a section, counted in sections of the world. */
     record SectionPosition(int x, int y, int z) {}
 
+    /**
+     * The places a player could look from.
+     *
+     * @param all every camera, starting with the eyes
+     * @param far enough of them for openings that are far away
+     */
+    record Cameras(List<Point> all, List<Point> far) {
+        Point eye() {
+            return all.getFirst();
+        }
+    }
+
     /** All places the player may look from: around the head, and where the third person camera can be. */
-    List<Point> cameras(List<Point> eyes) {
+    Cameras cameras(List<Point> eyes) {
+        List<Point> close = new ArrayList<>();
         List<Point> cameras = new ArrayList<>(eyes);
         Point eye = eyes.getFirst();
         for (int corner = 0; corner < 8; corner++) {
             addIfFree(
-                    cameras,
+                    close,
                     eye,
                     (corner & 1) == 0 ? -MARGIN : MARGIN,
                     (corner & 2) == 0 ? -MARGIN : MARGIN,
@@ -81,7 +118,9 @@ final class OpeningFinder {
                     STEP_Y[side] * CAMERA_DISTANCE,
                     STEP_Z[side] * CAMERA_DISTANCE);
         }
-        return cameras;
+        List<Point> all = new ArrayList<>(cameras);
+        all.addAll(close);
+        return new Cameras(all, cameras);
     }
 
     /** Adds a camera, or the last free place before it. The client moves the third person camera the same way. */
@@ -96,13 +135,11 @@ final class OpeningFinder {
     }
 
     /** Finds everything that is visible from some cameras. */
-    Set<SectionPosition> find(List<Point> cameras) {
+    Set<SectionPosition> find(Cameras cameras) {
         Set<SectionPosition> visible = new HashSet<>();
-        lookStraightDown(cameras.getFirst(), visible);
-        for (Column column : reachableOpenings(cameras)) {
-            double dx = (column.chunkX() << 4) + 8 - cameras.getFirst().x();
-            double dz = (column.chunkZ() << 4) + 8 - cameras.getFirst().z();
-            if (maxDistance == 0 || dx * dx + dz * dz <= (maxDistance + 16) * (maxDistance + 16)) {
+        lookStraightDown(cameras.eye(), visible);
+        for (Column column : reachableOpenings(cameras.all())) {
+            if (maxDistance == 0 || distance(column, cameras.eye()) <= maxDistance + 16) {
                 look(column, cameras, visible);
             }
         }
@@ -110,7 +147,7 @@ final class OpeningFinder {
     }
 
     /** Finds what is visible through the openings of a single chunk. Quick enough for a network thread. */
-    Set<SectionPosition> findThrough(Column column, List<Point> cameras) {
+    Set<SectionPosition> findThrough(Column column, Cameras cameras) {
         Set<SectionPosition> visible = new HashSet<>();
         look(column, cameras, visible);
         return withNeighbours(visible);
@@ -135,31 +172,19 @@ final class OpeningFinder {
      */
     private List<Column> reachableOpenings(List<Point> cameras) {
         List<Column> openings = new ArrayList<>();
-        Column any = columns.values().stream().findAny().orElse(null);
+        Column any = null;
+        for (Column column : grid) {
+            any = column == null ? any : column;
+        }
         if (any == null) {
             return openings;
         }
-        int minX = Integer.MAX_VALUE;
-        int maxX = Integer.MIN_VALUE;
-        int minZ = Integer.MAX_VALUE;
-        int maxZ = Integer.MIN_VALUE;
-        for (Column column : columns.values()) {
-            minX = Math.min(minX, column.chunkX());
-            maxX = Math.max(maxX, column.chunkX());
-            minZ = Math.min(minZ, column.chunkZ());
-            maxZ = Math.max(maxZ, column.chunkZ());
-        }
-        int width = maxX - minX + 1;
         int height = any.sections().length;
-        int size = width * (maxZ - minZ + 1);
-        Column[] grid = new Column[size];
-        for (Column column : columns.values()) {
-            grid[(column.chunkZ() - minZ) * width + column.chunkX() - minX] = column;
-        }
+        int size = grid.length;
         Visits visits = new Visits(size * height);
         for (Point camera : cameras) {
-            int x = (floor(camera.x()) >> 4) - minX;
-            int z = (floor(camera.z()) >> 4) - minZ;
+            int x = (floor(camera.x()) >> 4) - gridX;
+            int z = (floor(camera.z()) >> 4) - gridZ;
             // Above the world there is only air, so players there start at the top.
             int y = Math.min(height - 1, floor(camera.y()) - any.minY() >> 4);
             if (x >= 0 && x < width && z >= 0 && z * width + x < size && y >= 0) {
@@ -322,7 +347,12 @@ final class OpeningFinder {
         }
     }
 
-    private void look(Column column, List<Point> cameras, Set<SectionPosition> visible) {
+    private static double distance(Column column, Point eye) {
+        return Math.hypot((column.chunkX() << 4) + 8 - eye.x(), (column.chunkZ() << 4) + 8 - eye.z());
+    }
+
+    private void look(Column column, Cameras from, Set<SectionPosition> visible) {
+        List<Point> cameras = distance(column, from.eye()) > FAR ? from.far() : from.all();
         int blockX = column.chunkX() << 4;
         int blockZ = column.chunkZ() << 4;
         for (int x = blockX; x < blockX + 16; x++) {
@@ -336,32 +366,53 @@ final class OpeningFinder {
         }
     }
 
-    /** Follows a line from a camera through a place at the limit, and adds every hidden section it gets to. */
+    /**
+     * Checks a line from a camera through a place at the limit, and adds every hidden section it gets to.
+     *
+     * <p>It starts at the limit and goes up to the camera first. Most openings are in caves without a view of the sky,
+     * so that ends after a few blocks.
+     */
     private void trace(Point camera, double openingX, double openingZ, Set<SectionPosition> visible) {
-        double dx = openingX - camera.x();
-        double dy = limit - camera.y();
-        double dz = openingZ - camera.z();
-        if (dy >= 0) {
-            return;
+        double dx = camera.x() - openingX;
+        double dy = camera.y() - limit;
+        double dz = camera.z() - openingZ;
+        if (dy > 0 && follow(openingX, openingZ, dx, dy, dz, null)) {
+            follow(openingX, openingZ, -dx, -dy, -dz, visible);
         }
-        int x = floor(camera.x());
-        int y = floor(camera.y());
-        int z = floor(camera.z());
+    }
+
+    /**
+     * Follows a line that starts at the limit until something is in the way.
+     *
+     * @param visible gets the sections on the way down, or null when going up to the camera
+     * @return whether it got to the end of the line
+     */
+    private boolean follow(
+            double fromX, double fromZ, double dx, double dy, double dz, @Nullable Set<SectionPosition> visible) {
+        int x = floor(fromX);
+        int y = dy > 0 ? limit : limit - 1;
+        int z = floor(fromZ);
         int stepX = dx < 0 ? -1 : 1;
+        int stepY = dy < 0 ? -1 : 1;
         int stepZ = dz < 0 ? -1 : 1;
+        // How much of the line it takes to cross one block, and to get to the next one.
         double perX = dx == 0 ? Double.POSITIVE_INFINITY : 1 / Math.abs(dx);
-        double perY = 1 / -dy;
+        double perY = 1 / Math.abs(dy);
         double perZ = dz == 0 ? Double.POSITIVE_INFINITY : 1 / Math.abs(dz);
-        double nextX = dx == 0 ? perX : (dx < 0 ? camera.x() - x : x + 1 - camera.x()) * perX;
-        double nextY = (camera.y() - y) * perY;
-        double nextZ = dz == 0 ? perZ : (dz < 0 ? camera.z() - z : z + 1 - camera.z()) * perZ;
+        double nextX = dx == 0 ? perX : (dx < 0 ? fromX - x : x + 1 - fromX) * perX;
+        double nextY = perY;
+        double nextZ = dz == 0 ? perZ : (dz < 0 ? fromZ - z : z + 1 - fromZ) * perZ;
         SectionPosition last = null;
         while (steps++ < MAX_STEPS) {
             Column column = column(x >> 4, z >> 4);
             if (column == null || y < column.minY() || opaque.test(column.get(x, y, z))) {
-                return;
+                return false;
             }
-            if (y < limit && (last == null || last.x() != x >> 4 || last.y() != y >> 4 || last.z() != z >> 4)) {
+            if (visible == null) {
+                if (nextX >= 1 && nextY >= 1 && nextZ >= 1) {
+                    return true;
+                }
+            } else if (last == null || last.x() != x >> 4 || last.y() != y >> 4 || last.z() != z >> 4) {
                 last = new SectionPosition(x >> 4, y >> 4, z >> 4);
                 visible.add(last);
             }
@@ -369,7 +420,7 @@ final class OpeningFinder {
                 x += stepX;
                 nextX += perX;
             } else if (nextY < nextZ) {
-                y--;
+                y += stepY;
                 nextY += perY;
             } else {
                 z += stepZ;
@@ -377,7 +428,10 @@ final class OpeningFinder {
             }
         }
         // It takes too long, so assume that the line gets through.
-        visible.add(new SectionPosition(floor(openingX) >> 4, limit - 1 >> 4, floor(openingZ) >> 4));
+        if (visible != null) {
+            visible.add(new SectionPosition(floor(fromX) >> 4, limit - 1 >> 4, floor(fromZ) >> 4));
+        }
+        return true;
     }
 
     private boolean isOpaque(int x, int y, int z) {
@@ -386,15 +440,9 @@ final class OpeningFinder {
     }
 
     private @Nullable Column column(int chunkX, int chunkZ) {
-        Column last = lastColumn;
-        if (last != null && last.chunkX() == chunkX && last.chunkZ() == chunkZ) {
-            return last;
-        }
-        Column column = columns.get(MaskedChunk.key(chunkX, chunkZ));
-        if (column != null) {
-            lastColumn = column;
-        }
-        return column;
+        int column = chunkX - gridX;
+        int row = chunkZ - gridZ;
+        return column < 0 || column >= width || row < 0 || row >= length ? null : grid[row * width + column];
     }
 
     private static int floor(double value) {
