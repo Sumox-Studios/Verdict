@@ -10,6 +10,9 @@ depend:
   - packetevents
 
 permissions:
+  verdict.admin:
+    description: Allows /verdict debug
+    default: op
   verdict.command.version:
     description: Allows /verdict version
     default: op

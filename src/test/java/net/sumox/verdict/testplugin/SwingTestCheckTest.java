@@ -1,4 +1,4 @@
-package net.sumox.verdict.check;
+package net.sumox.verdict.testplugin;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;

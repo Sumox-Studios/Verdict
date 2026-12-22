@@ -2,9 +2,12 @@ package net.sumox.verdict.command;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
+import io.papermc.paper.command.brigadier.argument.ArgumentTypes;
+import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver;
 import java.io.IOException;
 import java.util.logging.Level;
 import net.kyori.adventure.text.Component;
@@ -20,6 +23,7 @@ import org.bukkit.entity.Player;
 public final class VerdictCommand {
     private static final String VERSION_PERMISSION = "verdict.command.version";
     private static final String RELOAD_PERMISSION = "verdict.command.reload";
+    private static final String ADMIN_PERMISSION = "verdict.admin";
 
     private final VerdictPlugin plugin;
 
@@ -36,6 +40,7 @@ public final class VerdictCommand {
         return Commands.literal("verdict")
                 .requires(source -> source.getSender().hasPermission(VERSION_PERMISSION)
                         || source.getSender().hasPermission(RELOAD_PERMISSION)
+                        || source.getSender().hasPermission(ADMIN_PERMISSION)
                         || source.getSender().hasPermission(PlayerSnapshot.ALERTS_PERMISSION))
                 .then(Commands.literal("version")
                         .requires(source -> source.getSender().hasPermission(VERSION_PERMISSION))
@@ -47,6 +52,10 @@ public final class VerdictCommand {
                         .requires(source -> source.getSender() instanceof Player player
                                 && player.hasPermission(PlayerSnapshot.ALERTS_PERMISSION))
                         .executes(this::alerts))
+                .then(Commands.literal("debug")
+                        .requires(source -> source.getSender().hasPermission(ADMIN_PERMISSION))
+                        .then(Commands.argument("player", ArgumentTypes.player())
+                                .executes(this::debug)))
                 .build();
     }
 
@@ -86,6 +95,24 @@ public final class VerdictCommand {
                 data.toggleAlerts()
                         ? Component.text("Alerts on", NamedTextColor.GREEN)
                         : Component.text("Alerts off until you rejoin", NamedTextColor.YELLOW));
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private int debug(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        CommandSender sender = context.getSource().getSender();
+        Player target = context.getArgument("player", PlayerSelectorArgumentResolver.class)
+                .resolve(context.getSource())
+                .getFirst();
+        // The target can be in another region, so only use what Verdict already knows about it.
+        PlayerData data = plugin.players().get(target.getUniqueId());
+        if (data == null) {
+            reply(sender, Component.text("Verdict isn't tracking that player", NamedTextColor.RED));
+            return 0;
+        }
+        reply(sender, Component.text("State of " + data.name() + "'s client", NamedTextColor.WHITE));
+        DebugReport.create(data, plugin.connections().sharedSections())
+                .forEach((name, value) -> sender.sendMessage(Component.text(name + ": ", NamedTextColor.GRAY)
+                        .append(Component.text(value, NamedTextColor.WHITE))));
         return Command.SINGLE_SUCCESS;
     }
 

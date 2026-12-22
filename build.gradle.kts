@@ -18,10 +18,18 @@ repositories {
     }
 }
 
+// Checks that only exist to test the core. Only the test servers load this plugin.
+val testPlugin: SourceSet = sourceSets.create("testPlugin")
+
 dependencies {
     compileOnly(libs.paper.api)
     compileOnly(libs.packetevents)
 
+    "testPluginCompileOnly"(sourceSets.main.get().output)
+    "testPluginCompileOnly"(libs.paper.api)
+    "testPluginCompileOnly"(libs.packetevents)
+
+    testImplementation(testPlugin.output)
     testImplementation(libs.paper.api)
     testImplementation(libs.packetevents)
     testImplementation(platform(libs.junit.bom))
@@ -54,6 +62,14 @@ spotless {
     }
 }
 
+val testPluginJar = tasks.register<Jar>("testPluginJar") {
+    description = "Builds the plugin with the test checks."
+    group = "build"
+    archiveBaseName = "VerdictTest"
+    destinationDirectory = layout.buildDirectory.dir("test-plugin")
+    from(testPlugin.output)
+}
+
 tasks {
     withType<JavaCompile>().configureEach {
         options.encoding = "UTF-8"
@@ -61,7 +77,7 @@ tasks {
         options.compilerArgs.addAll(listOf("-Xlint:all,-processing,-classfile", "-Werror"))
     }
 
-    processResources {
+    withType<ProcessResources>().configureEach {
         val properties = mapOf("version" to project.version.toString())
         inputs.properties(properties)
         filesMatching("plugin.yml") {
@@ -82,8 +98,7 @@ tasks {
         downloadPlugins {
             modrinth("packetevents", libs.versions.packetevents.modrinth.get())
         }
-        // Loads the arm swing test check, which normal servers never load.
-        systemProperty("verdict.testCheck", "true")
+        pluginJars(testPluginJar)
     }
 }
 

@@ -10,10 +10,10 @@ import org.jspecify.annotations.Nullable;
 public final class CheckRunner {
     private final CheckType type;
     private final Check check;
-    private final CheckSettings settings;
-    private final long graceNanos;
-    private final long cooldownNanos;
     private final ViolationLevel level;
+    private CheckSettings settings;
+    private long graceNanos;
+    private long cooldownNanos;
     private boolean alerted;
     private long lastAlertAt;
     private boolean failed;
@@ -25,6 +25,14 @@ public final class CheckRunner {
         this.graceNanos = graceNanos;
         this.cooldownNanos = cooldownNanos;
         this.level = new ViolationLevel(settings.decayPerSecond());
+    }
+
+    /** Changes the settings, but keeps the violation level and what the check has seen so far. */
+    void configure(CheckSettings settings, long graceNanos, long cooldownNanos) {
+        this.settings = settings;
+        this.graceNanos = graceNanos;
+        this.cooldownNanos = cooldownNanos;
+        level.setDecayPerSecond(settings.decayPerSecond());
     }
 
     /**
@@ -60,6 +68,10 @@ public final class CheckRunner {
         boolean first = !failed;
         failed = true;
         return first;
+    }
+
+    CheckType type() {
+        return type;
     }
 
     public String name() {

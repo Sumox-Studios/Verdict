@@ -5,17 +5,16 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.List;
 import java.util.UUID;
 import net.sumox.verdict.config.VerdictConfig;
 import org.junit.jupiter.api.Test;
 
 class PlayerManagerTest {
-    private final PlayerManager players = new PlayerManager(List.of(), VerdictConfig.DEFAULTS);
+    private final PlayerManager players = new PlayerManager(VerdictConfig.DEFAULTS);
     private final UUID uuid = UUID.randomUUID();
 
     private PlayerData join(Object connection) {
-        PlayerData data = new PlayerData(TestPlayers.player(uuid), connection, 0);
+        PlayerData data = new PlayerData(TestPlayers.player(uuid), connection, TestPlayers.client(uuid), 0);
         players.add(data);
         return data;
     }

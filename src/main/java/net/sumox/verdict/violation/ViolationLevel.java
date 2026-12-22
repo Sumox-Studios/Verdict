@@ -6,11 +6,16 @@ import java.util.concurrent.TimeUnit;
 public final class ViolationLevel {
     private static final double NANOS_PER_SECOND = TimeUnit.SECONDS.toNanos(1);
 
-    private final double decayPerSecond;
+    private double decayPerSecond;
     private double level;
     private long updatedAt;
 
     public ViolationLevel(double decayPerSecond) {
+        this.decayPerSecond = decayPerSecond;
+    }
+
+    /** Changes how fast the level drops, without changing the level itself. */
+    public void setDecayPerSecond(double decayPerSecond) {
         this.decayPerSecond = decayPerSecond;
     }
 

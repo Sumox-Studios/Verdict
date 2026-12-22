@@ -1,4 +1,4 @@
-package net.sumox.verdict.check;
+package net.sumox.verdict.testplugin;
 
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
@@ -7,12 +7,14 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.EnumSet;
 import java.util.concurrent.TimeUnit;
+import net.sumox.verdict.check.Check;
+import net.sumox.verdict.check.CheckSettings;
+import net.sumox.verdict.check.CheckType;
 import net.sumox.verdict.exemption.Exemption;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Counts arm swings to test the core on a real server. Only loaded with {@code -Dverdict.testCheck=true}, it is not
- * meant to catch cheaters.
+ * Counts arm swings to test the core on a real server. Not meant to catch cheaters.
  */
 public final class SwingTestCheck implements Check {
     public static final CheckType TYPE = new CheckType(

@@ -10,7 +10,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.sumox.verdict.check.CheckSettings;
 import net.sumox.verdict.check.CheckType;
-import net.sumox.verdict.check.SwingTestCheck;
+import net.sumox.verdict.testplugin.SwingTestCheck;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

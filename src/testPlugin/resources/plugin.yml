@@ -1,0 +1,9 @@
+name: VerdictTest
+version: "${version}"
+main: net.sumox.verdict.testplugin.VerdictTestPlugin
+description: Test checks for Verdict, never use this on a real server
+author: DraftierMovie
+api-version: "26.2"
+folia-supported: true
+depend:
+  - Verdict

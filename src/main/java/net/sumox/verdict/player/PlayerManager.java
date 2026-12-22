@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import net.sumox.verdict.check.CheckSet;
+import java.util.concurrent.CopyOnWriteArrayList;
 import net.sumox.verdict.check.CheckType;
 import net.sumox.verdict.config.VerdictConfig;
 import org.jspecify.annotations.Nullable;
@@ -13,23 +13,38 @@ import org.jspecify.annotations.Nullable;
 /** Holds the data of all connected players. */
 public final class PlayerManager {
     private final Map<UUID, PlayerData> players = new ConcurrentHashMap<>();
-    private final List<CheckType> checkTypes;
+    private final List<CheckType> checkTypes = new CopyOnWriteArrayList<>();
     private VerdictConfig config;
 
-    public PlayerManager(List<CheckType> checkTypes, VerdictConfig config) {
-        this.checkTypes = checkTypes;
+    public PlayerManager(VerdictConfig config) {
         this.config = config;
     }
 
-    /** Applies new settings to everyone. This clears all violation levels. */
+    /**
+     * Adds a check. It runs once the config is applied again.
+     *
+     * @throws IllegalArgumentException if there already is a check with that name
+     */
+    public synchronized void register(CheckType type) {
+        if (checkTypes.stream().anyMatch(existing -> existing.name().equals(type.name()))) {
+            throw new IllegalArgumentException("Check already exists: " + type.name());
+        }
+        checkTypes.add(type);
+    }
+
+    public List<CheckType> checkTypes() {
+        return List.copyOf(checkTypes);
+    }
+
+    /** Applies new settings to everyone. Player data and violation levels are kept. */
     public synchronized void applyConfig(VerdictConfig config) {
         this.config = config;
-        players.values().forEach(data -> data.setChecks(CheckSet.create(checkTypes, config)));
+        players.values().forEach(data -> data.configure(checkTypes, config));
     }
 
     /** Starts tracking a player. Synchronized so a join during a reload can't keep the old settings. */
     public synchronized void add(PlayerData data) {
-        data.setChecks(CheckSet.create(checkTypes, config));
+        data.configure(checkTypes, config);
         players.put(data.uuid(), data);
     }
 

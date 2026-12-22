@@ -7,6 +7,7 @@ import java.util.EnumSet;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import net.sumox.verdict.player.PlayerSnapshot;
+import org.bukkit.Material;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -26,7 +27,10 @@ class ExemptionTrackerTest {
                 exemption == Exemption.CREATIVE_OR_SPECTATOR,
                 exemption == Exemption.FLIGHT_ALLOWED,
                 exemption == Exemption.DEAD,
-                exemption == Exemption.VEHICLE);
+                exemption == Exemption.VEHICLE,
+                Material.AIR,
+                Material.AIR,
+                false);
     }
 
     @Test

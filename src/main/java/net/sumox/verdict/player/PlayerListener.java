@@ -3,6 +3,8 @@ package net.sumox.verdict.player;
 import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent;
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.protocol.player.User;
+import net.sumox.verdict.client.ClientConnection;
+import net.sumox.verdict.client.ClientConnections;
 import net.sumox.verdict.scheduler.VerdictScheduler;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -14,10 +16,12 @@ import org.bukkit.event.player.PlayerQuitEvent;
 /** Creates player data on join, keeps its snapshot fresh and removes it on quit. */
 public final class PlayerListener implements Listener {
     private final PlayerManager players;
+    private final ClientConnections connections;
     private final VerdictScheduler scheduler;
 
-    public PlayerListener(PlayerManager players, VerdictScheduler scheduler) {
+    public PlayerListener(PlayerManager players, ClientConnections connections, VerdictScheduler scheduler) {
         this.players = players;
+        this.connections = connections;
         this.scheduler = scheduler;
     }
 
@@ -32,7 +36,10 @@ public final class PlayerListener implements Listener {
         Player player = event.getPlayer();
         PlayerData data = players.get(player.getUniqueId());
         if (data != null) {
-            startSnapshots(player, data);
+            ClientConnection connection = connections.get((User) data.connection());
+            if (connection != null) {
+                startTicking(player, data, connection);
+            }
         }
     }
 
@@ -47,17 +54,20 @@ public final class PlayerListener implements Listener {
         if (user == null) {
             return;
         }
-        PlayerData data = new PlayerData(player, user, System.nanoTime());
+        ClientConnection connection = connections.getOrCreate(user, player.getEntityId());
+        PlayerData data = new PlayerData(player, user, connection.state(), System.nanoTime());
         players.add(data);
-        startSnapshots(player, data);
+        startTicking(player, data, connection);
     }
 
-    private void startSnapshots(Player player, PlayerData data) {
+    private void startTicking(Player player, PlayerData data, ClientConnection connection) {
         data.setSnapshotTask(scheduler.runForEntityTimer(
                 player,
                 task -> {
                     if (players.isTracked(data)) {
-                        data.setSnapshot(PlayerSnapshot.capture(player, System.nanoTime()));
+                        long now = System.nanoTime();
+                        data.setSnapshot(PlayerSnapshot.capture(player, now));
+                        connection.tick(now);
                     } else {
                         task.cancel();
                     }

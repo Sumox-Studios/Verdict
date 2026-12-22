@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import net.sumox.verdict.check.Check;
-import net.sumox.verdict.check.CheckSet;
 import net.sumox.verdict.check.CheckSettings;
 import net.sumox.verdict.check.CheckType;
 import net.sumox.verdict.config.VerdictConfig;
@@ -26,7 +25,8 @@ class PlayerDataTest {
 
     private final List<Violation> alerts = new ArrayList<>();
     private final List<String> failures = new ArrayList<>();
-    private final PlayerData data = new PlayerData(TestPlayers.player(UUID.randomUUID()), new Object(), 0);
+    private final PlayerData data = new PlayerData(
+            TestPlayers.player(UUID.randomUUID()), new Object(), TestPlayers.client(UUID.randomUUID()), 0);
     private final PlayerData.CheckObserver observer = new PlayerData.CheckObserver() {
         @Override
         public void onAlert(PlayerData player, Violation violation) {
@@ -54,11 +54,11 @@ class PlayerDataTest {
     }
 
     private void use(CheckType... types) {
-        data.setChecks(CheckSet.create(List.of(types), VerdictConfig.DEFAULTS));
+        data.configure(List.of(types), VerdictConfig.DEFAULTS);
     }
 
     private void receive(long now) {
-        data.setSnapshot(new PlayerSnapshot(now, false, true, false, false, false, false));
+        data.setSnapshot(TestPlayers.snapshot(now, true));
         data.receive(null, now, observer);
     }
 
@@ -107,10 +107,32 @@ class PlayerDataTest {
     }
 
     @Test
-    void newChecksStartWithoutViolations() {
+    void neverFlagsWhileTheClientStateIsWrong() {
+        use(type("a", 1, () -> {}));
+        data.client().markBroken();
+
+        receive(START);
+
+        assertEquals(List.of(), alerts);
+    }
+
+    @Test
+    void reloadKeepsViolations() {
         CheckType type = type("a", 2, () -> {});
         use(type);
         receive(START);
+        use(type);
+        receive(START);
+
+        assertEquals(List.of(new Violation("a", 2, "bad")), alerts);
+    }
+
+    @Test
+    void disablingACheckForgetsItsViolations() {
+        CheckType type = type("a", 2, () -> {});
+        use(type);
+        receive(START);
+        use();
         use(type);
         receive(START);
 
@@ -147,14 +169,14 @@ class PlayerDataTest {
     void alertsNeedPermissionAndCanBeTurnedOff() {
         assertFalse(data.wantsAlerts());
 
-        data.setSnapshot(new PlayerSnapshot(START, false, true, false, false, false, false));
+        data.setSnapshot(TestPlayers.snapshot(START, true));
         assertTrue(data.wantsAlerts());
 
         assertFalse(data.toggleAlerts());
         assertFalse(data.wantsAlerts());
         assertTrue(data.toggleAlerts());
 
-        data.setSnapshot(new PlayerSnapshot(START, false, false, false, false, false, false));
+        data.setSnapshot(TestPlayers.snapshot(START, false));
         assertFalse(data.wantsAlerts());
     }
 }
