@@ -11,6 +11,8 @@ palantir-java-format = "2.103.0"
 # When updating, also change packetevents-modrinth to the matching Modrinth version ID.
 packetevents = "2.15.1"
 packetevents-modrinth = "qayhOCO2"
+# The version inside the Paper server, only for tests.
+netty = "4.2.15.Final"
 run-paper = "3.2.0"
 spotless = "8.12.0"
 
@@ -20,6 +22,7 @@ packetevents = { module = "com.github.retrooper:packetevents-spigot", version.re
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+netty-handler = { module = "io.netty:netty-handler", version.ref = "netty" }
 
 [plugins]
 run-paper = { id = "xyz.jpenilla.run-paper", version.ref = "run-paper" }
