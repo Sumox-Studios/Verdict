@@ -41,12 +41,12 @@ with 200 moving players it freezes this server, also without Depth Mask. Don't c
 | 200 players in groups   | Off       | On        |
 |-------------------------|-----------|-----------|
 | CPU                     | 1.3 cores | 3.1 cores |
-| Memory                  | 1.9 GB    | 2.1 GB    |
-| Traffic, not compressed | 64 MB/s   | 46 MB/s   |
-| Average tick, last 10 s | 39 ms     | 51 ms     |
+| Memory                  | 1.9 GB    | 2.6 GB    |
+| Traffic, not compressed | 64 MB/s   | 49 MB/s   |
+| Average tick, last 10 s | 39 ms     | 48 ms     |
 
 Most of the extra CPU time goes to looking for openings. That happens on separate threads, one for every four cores. The
-rest is rewriting chunks on the network threads. A search takes 6 to 11 ms. Verdict takes about 1% of the main thread's
+rest is rewriting chunks on the network threads. A search takes 6 to 12 ms. Verdict takes about 1% of the main thread's
 time, so ticks get slower because everything shares 4 cores.
 
 **Everyone goes underground at the same moment.** The whole view distance is about 1900 sections per player, and
@@ -58,6 +58,6 @@ for the limit.
 | 1                          | 2.8 s                             | 2.8 s                                  |
 | 50                         | 7.5 s                             | 11.8 s                                 |
 | 100                        | over 17.5 s                       | over 27 s, 42 players weren't done yet |
-| 200 in groups              | 25 s                              | 44 s                                   |
+| 200 in groups              | 25 s                              | 45 s                                   |
 
 Revealing everything costs about 7 MB per player before compression.
