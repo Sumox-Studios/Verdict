@@ -1,6 +1,7 @@
 package net.sumox.verdict.world;
 
 import java.util.Arrays;
+import java.util.function.ToIntFunction;
 
 /**
  * An immutable 16x16x16 cube of block states, packed the way the server sends it. Safe to share between players and
@@ -9,6 +10,7 @@ import java.util.Arrays;
 public final class BlockSection {
     public static final int SIZE = 16 * 16 * 16;
 
+    private static final int NO_SUMMARY = -1;
     private static final int[] NO_PALETTE = {};
     private static final long[] NO_DATA = {};
 
@@ -18,6 +20,8 @@ public final class BlockSection {
     private final long[] data;
     private final int bits;
     private final int hash;
+    // Only depends on the blocks. Two threads may calculate it at the same time, with the same result.
+    private int summary = NO_SUMMARY;
 
     /**
      * Creates a section. The arrays must not be changed afterwards.
@@ -36,7 +40,8 @@ public final class BlockSection {
         this.hash = 31 * (31 * bits + Arrays.hashCode(palette)) + Arrays.hashCode(data);
     }
 
-    static BlockSection uniform(int state) {
+    /** Creates a section that is one state everywhere. */
+    public static BlockSection uniform(int state) {
         return new BlockSection(0, new int[] {state}, NO_DATA);
     }
 
@@ -77,11 +82,11 @@ public final class BlockSection {
     }
 
     /** The position of a block in the section. Only the lowest 4 bits of each coordinate count. */
-    static int index(int x, int y, int z) {
+    public static int index(int x, int y, int z) {
         return (y & 15) << 8 | (z & 15) << 4 | x & 15;
     }
 
-    int get(int index) {
+    public int get(int index) {
         if (bits == 0) {
             return palette[0];
         }
@@ -92,6 +97,25 @@ public final class BlockSection {
         }
         // The server never sends an index outside the palette, but another plugin could.
         return value < palette.length ? palette[value] : Blocks.UNKNOWN;
+    }
+
+    /** Whether every block is certainly the same. */
+    public boolean isUniform() {
+        return bits == 0;
+    }
+
+    /**
+     * A number that is calculated from the blocks once and then remembered, for everyone who shares this section.
+     *
+     * @param function always the same function, with a result of 0 or higher
+     */
+    public int summary(ToIntFunction<BlockSection> function) {
+        int result = summary;
+        if (result == NO_SUMMARY) {
+            result = function.applyAsInt(this);
+            summary = result;
+        }
+        return result;
     }
 
     @Override

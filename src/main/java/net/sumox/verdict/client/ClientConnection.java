@@ -38,7 +38,7 @@ public final class ClientConnection {
      * Must be called right before a change is recorded, while its packet is being sent. The ping goes out before the
      * packet, so the answer tells from when on the client can have handled it.
      */
-    void beforeChange(long now) {
+    public void beforeChange(long now) {
         if (state.transactions().nanosSinceLastSent(now) > SHARE_NANOS && canPing()) {
             user.writePacketSilently(new WrapperPlayServerPing(state.nextPing(now)));
         }

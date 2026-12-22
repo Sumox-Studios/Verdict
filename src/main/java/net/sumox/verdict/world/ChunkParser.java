@@ -36,23 +36,44 @@ public final class ChunkParser {
      * @throws IllegalArgumentException if the data is not valid
      */
     public static BlockSection[] parse(byte[] bytes, SectionCache cache) {
+        return parseLayout(bytes, cache).sections();
+    }
+
+    /** Like {@link #parse}, but also tells where each section is. */
+    public static Layout parseLayout(byte[] bytes, SectionCache cache) {
         try {
-            return new ChunkParser(bytes).sections(cache);
+            return new ChunkParser(bytes).layout(cache);
         } catch (IndexOutOfBoundsException e) {
             throw new IllegalArgumentException("Chunk data ends too early", e);
         }
     }
 
-    private BlockSection[] sections(SectionCache cache) {
+    private Layout layout(SectionCache cache) {
         List<BlockSection> sections = new ArrayList<>();
+        List<Integer> biomes = new ArrayList<>();
+        List<Integer> ends = new ArrayList<>();
         while (position < bytes.length) {
             // The number of blocks and the number of fluids.
             position += 2 * Short.BYTES;
             sections.add(cache.share(blocks()));
+            biomes.add(position);
             skipBiomes();
+            ends.add(position);
         }
-        return sections.toArray(BlockSection[]::new);
+        return new Layout(
+                sections.toArray(BlockSection[]::new),
+                biomes.stream().mapToInt(Integer::intValue).toArray(),
+                ends.stream().mapToInt(Integer::intValue).toArray());
     }
+
+    /**
+     * The sections of a chunk and where they are in the data. A section starts where the one below it ends.
+     *
+     * @param sections the blocks
+     * @param biomes where the biomes of each section start
+     * @param ends where each section ends
+     */
+    public record Layout(BlockSection[] sections, int[] biomes, int[] ends) {}
 
     private BlockSection blocks() {
         int bits = bits();

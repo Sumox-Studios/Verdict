@@ -2,8 +2,8 @@ package net.sumox.verdict.world;
 
 import java.util.Arrays;
 
-/** One chunk as one client sees it: shared sections, plus the blocks that changed since it was sent. */
-final class ChunkView {
+/** One chunk: shared sections, plus the blocks that changed since it was sent. Not thread-safe, the owner must guard it. */
+public final class ChunkView {
     // At this size, a new set of sections takes less memory than the separate blocks.
     static final int MAX_OVERRIDES = 512;
 
@@ -11,13 +11,13 @@ final class ChunkView {
     private final BlockSection[] sections;
     private BlockOverrides overrides = new BlockOverrides();
 
-    ChunkView(int minY, BlockSection[] sections) {
+    public ChunkView(int minY, BlockSection[] sections) {
         this.minY = minY;
         // Copied because merging replaces sections.
         this.sections = sections.clone();
     }
 
-    int get(int x, int y, int z) {
+    public int get(int x, int y, int z) {
         int offset = y - minY;
         if (offset < 0 || offset >= sections.length * 16) {
             return Blocks.AIR;
@@ -26,7 +26,7 @@ final class ChunkView {
         return state == BlockOverrides.NONE ? sections[offset >> 4].get(BlockSection.index(x, offset, z)) : state;
     }
 
-    void set(int x, int y, int z, int state, SectionCache cache) {
+    public void set(int x, int y, int z, int state, SectionCache cache) {
         int offset = y - minY;
         if (offset < 0 || offset >= sections.length * 16) {
             return;
@@ -35,6 +35,33 @@ final class ChunkView {
         if (overrides.size() >= MAX_OVERRIDES) {
             merge(cache);
         }
+    }
+
+    /** The blocks of a section, with every change in it. */
+    public BlockSection section(int index, SectionCache cache) {
+        if (overrides.size() > 0) {
+            merge(cache);
+        }
+        return sections[index];
+    }
+
+    /** Replaces all blocks of a section. */
+    void setSection(int index, BlockSection section, SectionCache cache) {
+        if (index >= 0 && index < sections.length) {
+            if (overrides.size() > 0) {
+                merge(cache);
+            }
+            // Blocks that are still unknown after merging stay unknown until their next update.
+            sections[index] = section;
+        }
+    }
+
+    public int sectionCount() {
+        return sections.length;
+    }
+
+    public int minY() {
+        return minY;
     }
 
     int overrideCount() {

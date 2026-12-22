@@ -95,6 +95,19 @@ class ClientWorldTest {
     }
 
     @Test
+    void replacedSectionsCanBeBothUntilTheyArrive() {
+        loadStone(0, 0);
+        arrive();
+        world.sendSection(0, MIN_Y >> 4, 0, BlockSection.uniform(GLASS));
+
+        assertEquals(Set.of(STONE, GLASS), possible(5, MIN_Y + 5, 5));
+        assertEquals(Blocks.UNKNOWN, world.get(5, MIN_Y + 5, 5));
+        assertEquals(Blocks.AIR, world.get(5, MIN_Y + 16, 5));
+        arrive();
+        assertEquals(GLASS, world.get(5, MIN_Y + 5, 5));
+    }
+
+    @Test
     void chunksInTransitMayStillBeMissing() {
         loadStone(0, 0);
 

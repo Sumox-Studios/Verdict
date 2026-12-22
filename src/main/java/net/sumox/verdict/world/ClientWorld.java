@@ -57,6 +57,11 @@ public final class ClientWorld {
         pending.addLast(new BlockChange(transactions.lastSent(), x, y, z, state));
     }
 
+    /** Records that all blocks of a section are replaced at once. */
+    public void sendSection(int chunkX, int sectionY, int chunkZ, BlockSection section) {
+        pending.addLast(new SectionChange(transactions.lastSent(), chunkX, sectionY, chunkZ, section));
+    }
+
     /** Records that the server is confirming the client's own block changes, up to a sequence number. */
     public void sendAcknowledgement(int sequence) {
         pending.addLast(new Acknowledgement(transactions.lastSent(), sequence));
@@ -210,6 +215,12 @@ public final class ClientWorld {
                     chunk.set(block.x(), block.y(), block.z(), block.state(), cache);
                 }
             }
+            case SectionChange all -> {
+                ChunkView chunk = chunks.get(key(all.chunkX(), all.chunkZ()));
+                if (chunk != null) {
+                    chunk.setSection(all.sectionY() - (chunk.minY() >> 4), all.section(), cache);
+                }
+            }
             case Acknowledgement ack -> predictions.removeIf(prediction -> prediction.sequence() <= ack.sequence());
             case Reset reset -> {
                 chunks.clear();
@@ -272,6 +283,19 @@ public final class ClientWorld {
         public int after(int before, int blockX, int blockY, int blockZ) {
             // A change in a chunk that isn't loaded does nothing.
             return blockY == y && before != Blocks.UNKNOWN ? state : before;
+        }
+    }
+
+    private record SectionChange(long sentAfter, int chunkX, int sectionY, int chunkZ, BlockSection section)
+            implements Change {
+        @Override
+        public boolean affects(int x, int z) {
+            return x >> 4 == chunkX && z >> 4 == chunkZ;
+        }
+
+        @Override
+        public int after(int before, int x, int y, int z) {
+            return y >> 4 == sectionY && before != Blocks.UNKNOWN ? section.get(BlockSection.index(x, y, z)) : before;
         }
     }
 
