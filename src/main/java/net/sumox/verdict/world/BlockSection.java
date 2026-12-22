@@ -10,6 +10,21 @@ import java.util.function.ToIntFunction;
 public final class BlockSection {
     public static final int SIZE = 16 * 16 * 16;
 
+    private static final int INVERSE_SHIFT = 20;
+
+    /** How many values fit in one long, by the bits per value. */
+    private static final int[] PER_LONG = new int[Integer.SIZE + 1];
+
+    private static final int[] INVERSE = new int[Integer.SIZE + 1];
+
+    static {
+        for (int bits = 1; bits <= Integer.SIZE; bits++) {
+            PER_LONG[bits] = Long.SIZE / bits;
+            // Rounded up, which gives the exact result for every index in a section.
+            INVERSE[bits] = (1 << INVERSE_SHIFT) / PER_LONG[bits] + 1;
+        }
+    }
+
     private static final int NO_SUMMARY = -1;
     private static final int[] NO_PALETTE = {};
     private static final long[] NO_DATA = {};
@@ -90,8 +105,10 @@ public final class BlockSection {
         if (bits == 0) {
             return palette[0];
         }
-        int perLong = Long.SIZE / bits;
-        int value = (int) (data[index / perLong] >>> index % perLong * bits & (1L << bits) - 1);
+        // The same as a division, but this runs millions of times per second.
+        int perLong = PER_LONG[bits];
+        int word = index * INVERSE[bits] >>> INVERSE_SHIFT;
+        int value = (int) (data[word] >>> (index - word * perLong) * bits & (1L << bits) - 1);
         if (palette.length == 0) {
             return value;
         }
