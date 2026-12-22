@@ -17,3 +17,36 @@ runs: 3.1% close together and 1.2% apart. On the main thread it is less than 0.5
 
 Players who see the same chunks share them in Verdict's memory, so players close together cost almost nothing extra. The
 worst case is 100 players who share no chunks at all, at about 10 MB each.
+
+## Depth Mask
+
+Measured on Paper 26.2 with an Intel Xeon at 2.3 GHz. The server and the bots shared 4 cores and 15 GB. The players walk
+400 blocks apart above the limit at view distance 10, which is the worst case because nobody shares chunks. "Off" is
+Verdict without Depth Mask. Each case was measured once.
+
+| Players far apart       | 50, off   | 50, on    | 100, off  | 100, on   |
+|-------------------------|-----------|-----------|-----------|-----------|
+| CPU                     | 1.2 cores | 2.4 cores | 1.6 cores | 3.1 cores |
+| Memory                  | 3.4 GB    | 3.8 GB    | 6.5 GB    | 7.2 GB    |
+| Traffic, not compressed | 15 MB/s   | 15 MB/s   | 33 MB/s   | 21 MB/s   |
+| Average tick, last 10 s | 52 ms     | 51 ms     | 145 ms    | 234 ms    |
+
+A tick should take less than 50 ms, so with 100 players this machine is overloaded even without Depth Mask. There, Depth
+Mask makes ticks slower too, because its threads and the bots compete with the server for the same 4 cores. Fewer chunks
+were sent in the same time, which is also why the traffic is lower.
+
+Almost all of the extra CPU time goes to looking for openings, on separate threads. There is one of those for every four
+cores, so it can't take more than about a quarter of the machine. A search takes 6 to 9 ms. On the main thread, Verdict
+takes less than 0.2%.
+
+**Everyone goes underground at the same moment.** The whole view distance is about 1900 sections per player, and
+`sections-per-tick` limits how many are sent. The closest ones always go first, and the ones around the player don't wait
+for the limit.
+
+| Players going down at once | Average until everything is there | Slowest                               |
+|----------------------------|-----------------------------------|---------------------------------------|
+| 1                          | 2.8 s                             | 2.8 s                                 |
+| 50                         | 7.5 s                             | 11.8 s                                |
+| 100                        | over 17.5 s                       | over 27 s, 42 players weren't done yet |
+
+Revealing everything costs about 7 MB per player before compression.
