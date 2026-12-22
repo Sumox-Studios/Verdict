@@ -1,3 +1,5 @@
+import xyz.jpenilla.runpaper.task.RunServer
+
 plugins {
     java
     checkstyle
@@ -10,12 +12,18 @@ repositories {
     maven("https://repo.papermc.io/repository/maven-public/") {
         name = "papermc"
     }
+    maven("https://repo.codemc.io/repository/maven-releases/") {
+        name = "codemc"
+        content { includeGroup("com.github.retrooper") }
+    }
 }
 
 dependencies {
     compileOnly(libs.paper.api)
+    compileOnly(libs.packetevents)
 
     testImplementation(libs.paper.api)
+    testImplementation(libs.packetevents)
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
@@ -68,6 +76,14 @@ tasks {
     runServer {
         minecraftVersion(libs.versions.paper.server.get())
         runDirectory = layout.projectDirectory.dir("run/paper")
+    }
+
+    withType<RunServer>().configureEach {
+        downloadPlugins {
+            modrinth("packetevents", libs.versions.packetevents.modrinth.get())
+        }
+        // Loads the arm swing test check, which normal servers never load.
+        systemProperty("verdict.testCheck", "true")
     }
 }
 
