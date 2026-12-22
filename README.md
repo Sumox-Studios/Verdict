@@ -99,7 +99,7 @@ either.
 [docs/threads.md](docs/threads.md) explains which thread owns which data and how Verdict knows what a client has seen.
 Read it before writing a check, and then [docs/checks.md](docs/checks.md).
 
-[docs/performance.md](docs/performance.md) shows what Verdict costs with 100 players.
+[docs/performance.md](docs/performance.md) shows what Verdict and Depth Mask cost.
 
 ## Reporting bugs
 

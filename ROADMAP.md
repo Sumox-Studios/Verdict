@@ -43,7 +43,7 @@ The first module. It stops ESP, freecam and xray from showing what is below the 
 - [x] Teleports, joins, respawns and world changes
 - [x] Commands, settings and bypass permission
 - [x] Decode what a surface player receives, on Paper and Folia
-- [ ] Benchmark with 50, 100 and 200 simulated players
+- [x] Benchmark with 50, 100 and 200 simulated players
 - [ ] Play-test with a real Minecraft client at normal and high ping
 
 **Done when:** a client with ESP, freecam or xray on the surface can't show anything from below, and normal players don't

@@ -35,18 +35,29 @@ A tick should take less than 50 ms, so with 100 players this machine is overload
 Mask makes ticks slower too, because its threads and the bots compete with the server for the same 4 cores. Fewer chunks
 were sent in the same time, which is also why the traffic is lower.
 
-Almost all of the extra CPU time goes to looking for openings, on separate threads. There is one of those for every four
-cores, so it can't take more than about a quarter of the machine. A search takes 6 to 9 ms. On the main thread, Verdict
-takes less than 0.2%.
+The next run has 200 players in groups of ten, which is closer to a real server. The locator bar is off here, because
+with 200 moving players it freezes this server, also without Depth Mask. Don't compare it with the table above.
+
+| 200 players in groups   | Off       | On        |
+|-------------------------|-----------|-----------|
+| CPU                     | 1.3 cores | 3.1 cores |
+| Memory                  | 1.9 GB    | 2.1 GB    |
+| Traffic, not compressed | 64 MB/s   | 46 MB/s   |
+| Average tick, last 10 s | 39 ms     | 51 ms     |
+
+Most of the extra CPU time goes to looking for openings. That happens on separate threads, one for every four cores. The
+rest is rewriting chunks on the network threads. A search takes 6 to 11 ms. Verdict takes about 1% of the main thread's
+time, so ticks get slower because everything shares 4 cores.
 
 **Everyone goes underground at the same moment.** The whole view distance is about 1900 sections per player, and
 `sections-per-tick` limits how many are sent. The closest ones always go first, and the ones around the player don't wait
 for the limit.
 
-| Players going down at once | Average until everything is there | Slowest                               |
-|----------------------------|-----------------------------------|---------------------------------------|
-| 1                          | 2.8 s                             | 2.8 s                                 |
-| 50                         | 7.5 s                             | 11.8 s                                |
+| Players going down at once | Average until everything is there | Slowest                                |
+|----------------------------|-----------------------------------|----------------------------------------|
+| 1                          | 2.8 s                             | 2.8 s                                  |
+| 50                         | 7.5 s                             | 11.8 s                                 |
 | 100                        | over 17.5 s                       | over 27 s, 42 players weren't done yet |
+| 200 in groups              | 25 s                              | 44 s                                   |
 
 Revealing everything costs about 7 MB per player before compression.

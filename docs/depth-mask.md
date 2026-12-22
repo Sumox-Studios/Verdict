@@ -44,7 +44,8 @@ Verdict logs it and shows that player everything until they change worlds or rej
 - A cheat can save what it received earlier, so it still knows places it has been near.
 - A cheat can look through openings that a normal player could also see through.
 - Sounds have an exact position, so a cheat can tell where a loud base is.
-- The locator bar shows the direction of players underground. Turn it off with the `locator_bar` game rule.
+- The locator bar shows the direction of players underground. Turn it off with the `locator_bar` game rule, which also
+  saves a lot of CPU time on busy servers.
 - Light that shines up through a hole above the limit stays visible.
 - Cave biomes are not hidden. They can show that there is a lush cave, but not what is in it.
 - Nothing above the limit is hidden. Use Paper's own anti-xray for ores there. Both work together.
