@@ -13,8 +13,10 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPa
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerPositionAndLook;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerRespawn;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSoundEffect;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -76,6 +78,7 @@ final class MaskSession {
     private static final double FAR_SEARCH_NOW_DISTANCE = 8;
 
     private static final int MOVEMENT_SAMPLES = 5;
+    private static final int MAX_SEEN_LATER = 4096;
 
     // World events with a sound that players can hear from far away.
     private static final int FIRST_SOUND_EVENT = 1000;
@@ -101,6 +104,10 @@ final class MaskSession {
     // Read by the region thread, everything else belongs to the network thread.
     private final AtomicBoolean previewEnded = new AtomicBoolean();
     private @Nullable PlayerView view;
+    // The newest ones, to see how fast the player really moves.
+    private final Deque<PlayerView> recentViews = new ArrayDeque<>();
+    // Stays the same in the next world, where the first chunks come before the next view.
+    private boolean bypass;
     private long movedAt;
     private double x;
     private double y;
@@ -108,6 +115,8 @@ final class MaskSession {
     private float yaw;
 
     private boolean searching;
+    // Whether the openings are known. Until then, nothing that the player can see already may be hidden.
+    private boolean viewSearched;
     private boolean blocksChanged;
     private boolean closeBlocksChanged;
     // Tells a result that is still wanted from one for the previous world.
@@ -119,6 +128,8 @@ final class MaskSession {
     private @Nullable Point farSearchedFrom;
     private Set<SectionPosition> visible = Set.of();
     private Set<SectionPosition> farVisible = Set.of();
+    // What is visible in chunks that didn't arrive yet, and until when.
+    private final Map<SectionPosition, Long> seenLater = new HashMap<>();
 
     private long revealStartedAt = -1;
     private long lastRevealNanos = -1;
@@ -175,8 +186,9 @@ final class MaskSession {
         endPreview();
         view = null;
         movedAt = now;
-        searching = false;
-        searches++;
+        forgetSearch();
+        seenLater.clear();
+        recentViews.clear();
         searchedAt = now - SEARCH_NANOS;
         searchedFrom = null;
         farSearchedFrom = null;
@@ -268,6 +280,7 @@ final class MaskSession {
         z = toZ;
         movedAt = now;
         positionKnown = true;
+        recentViews.clear();
         if (samePlace) {
             trigger.update(toY, rules.settings(), now);
         } else {
@@ -304,6 +317,13 @@ final class MaskSession {
         MaskedChunk old = chunks.put(MaskedChunk.key(chunk.chunkX(), chunk.chunkZ()), chunk);
         if (old != null) {
             chunk.copySeen(old);
+        }
+        for (int section = 0; section < hideable; section++) {
+            Long until = seenLater.remove(
+                    new SectionPosition(chunk.chunkX(), (chunk.minY() >> 4) + section, chunk.chunkZ()));
+            if (until != null) {
+                chunk.markSeen(section, until);
+            }
         }
         blocksChanged = true;
         entities.markChanged();
@@ -499,8 +519,7 @@ final class MaskSession {
         if (preview) {
             return true;
         }
-        PlayerView latest = view;
-        return connection.state().gameMode().latest() != GameMode.SPECTATOR && (latest == null || !latest.bypass());
+        return connection.state().gameMode().latest() != GameMode.SPECTATOR && !bypass;
     }
 
     private boolean mayShow(MaskedChunk chunk, int section, long now) {
@@ -542,12 +561,15 @@ final class MaskSession {
         }
         try {
             update(latest, now);
+            if (!needsOpenings()) {
+                forgetSearch();
+            }
             sendPending(now, false);
             refreshLight(now);
             entities.setOwnVehicle(connection.state().vehicle().latest());
             entities.update();
             user().flushPackets();
-            if (mayHide() && !trigger.isLow() && rules.settings().openings() && !preview) {
+            if (needsOpenings()) {
                 search(now);
             }
         } catch (RuntimeException e) {
@@ -559,12 +581,28 @@ final class MaskSession {
         }
     }
 
+    /** Whether the player is above, and everything that is visible through openings must stay visible. */
+    private boolean needsOpenings() {
+        return mayHide() && !trigger.isLow() && rules.settings().openings() && !preview;
+    }
+
+    private void forgetSearch() {
+        viewSearched = false;
+        searching = false;
+        searches++;
+    }
+
     private void update(PlayerView latest, long now) {
         if (latest.capturedAt() < movedAt || !positionKnown) {
             // From before a teleport.
             return;
         }
         view = latest;
+        bypass = latest.bypass();
+        recentViews.addLast(latest);
+        if (recentViews.size() > MOVEMENT_SAMPLES + 1) {
+            recentViews.removeFirst();
+        }
         ClientState state = connection.state();
         Movement movement = state.movement();
         double height = latest.y();
@@ -576,11 +614,21 @@ final class MaskSession {
         y = latest.y();
         z = latest.z();
         yaw = latest.yaw();
-        double lowest = DepthTrigger.predict(height, latest.fallSpeed(), leadTicks());
+        double lowest = DepthTrigger.predict(height, fallSpeed(latest), leadTicks());
         lowest = Math.min(lowest, entities.lowestOwnPearl() - PEARL_MARGIN);
         if (trigger.update(lowest, rules.settings(), now) && preview) {
             endPreview();
         }
+    }
+
+    /**
+     * How many blocks the player moves down per tick. The server doesn't always know the speed of a player, but it does
+     * know the positions. The client's own positions could be a lie to see more.
+     */
+    private double fallSpeed(PlayerView latest) {
+        PlayerView oldest = recentViews.getFirst();
+        double ticks = Math.max(1, (double) (latest.capturedAt() - oldest.capturedAt()) / TICK_NANOS);
+        return Math.max(latest.fallSpeed(), (oldest.y() - latest.y()) / ticks);
     }
 
     private double leadTicks() {
@@ -601,12 +649,13 @@ final class MaskSession {
     /** Sends what has to be shown or hidden, as far as the limits allow. */
     private void sendPending(long now, boolean onlyUrgent) {
         List<Pending> pending = new ArrayList<>();
+        boolean mayHideNow = viewSearched || !needsOpenings();
         for (MaskedChunk chunk : chunks.values()) {
             long show = 0;
             long hide = 0;
             for (int section = 0; section < chunk.hideable(); section++) {
                 boolean shown = mayShow(chunk, section, now);
-                if (shown == chunk.isMasked(section)) {
+                if (shown == chunk.isMasked(section) && (shown || mayHideNow)) {
                     show |= shown ? 1L << section : 0;
                     hide |= shown ? 0 : 1L << section;
                 }
@@ -627,13 +676,19 @@ final class MaskSession {
             int size = Long.bitCount(change.show() | change.hide());
             if (change.show() != 0 && trigger.isLow() && distance(chunk) <= URGENT_CHUNKS) {
                 owner.budget().force(size);
-            } else if (left <= 0 || owner.budget().take(size, rules.settings().totalSectionsPerTick(), now) == 0) {
+            } else if (left <= 0 || owner.budget().take(size, totalLimit(change), now) == 0) {
                 break;
             }
             left -= size;
             apply(chunk, change.show(), change.hide(), now);
         }
         trackReveal(revealing && isRevealing(now), now);
+    }
+
+    /** Hiding only gets half of the limit, so it never keeps other players from seeing something in time. */
+    private int totalLimit(Pending change) {
+        int total = rules.settings().totalSectionsPerTick();
+        return change.show() != 0 ? total : Math.max(1, total / 2);
     }
 
     private boolean isRevealing(long now) {
@@ -826,7 +881,8 @@ final class MaskSession {
         }
         List<Point> eyes = eyes();
         Point eye = eyes.getFirst();
-        boolean everywhere = hasMoved(farSearchedFrom, eye, FAR_SEARCH_NOW_DISTANCE)
+        boolean everywhere = !viewSearched
+                || hasMoved(farSearchedFrom, eye, FAR_SEARCH_NOW_DISTANCE)
                 || now - farSearchedAt >= FAR_SEARCH_NANOS
                         && (blocksChanged || hasMoved(farSearchedFrom, eye, FAR_SEARCH_DISTANCE));
         if (!everywhere && !closeBlocksChanged && !hasMoved(searchedFrom, eye, SEARCH_DISTANCE)) {
@@ -894,6 +950,7 @@ final class MaskSession {
                 markSeen(position, now + delay);
             }
             farVisible = found;
+            viewSearched = true;
         }
         visible = found;
         for (SectionPosition position : visible) {
@@ -906,7 +963,12 @@ final class MaskSession {
 
     private void markSeen(SectionPosition position, long until) {
         MaskedChunk chunk = chunks.get(MaskedChunk.key(position.x(), position.z()));
-        if (chunk != null) {
+        if (chunk == null) {
+            if (seenLater.size() >= MAX_SEEN_LATER) {
+                seenLater.clear();
+            }
+            seenLater.put(position, until);
+        } else {
             int section = position.y() - (chunk.minY() >> 4);
             if (section >= 0 && section < chunk.hideable()) {
                 chunk.markSeen(section, until);
@@ -952,7 +1014,7 @@ final class MaskSession {
 
     /** Turns the preview on or off. Returns false if the player is too low for it. */
     boolean setPreview(boolean on) {
-        if (on && (!active || trigger.isLow())) {
+        if (on && (!active || failed || trigger.isLow())) {
             return false;
         }
         preview = on;

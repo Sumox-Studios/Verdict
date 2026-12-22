@@ -196,7 +196,7 @@ class MaskSessionTest {
     }
 
     @Test
-    void goingDownRevealsEverythingAndGoingUpHidesItAfterTheDelay() {
+    void goingDownRevealsEverythingAndGoingUpHidesItAfterTheDelay() throws Exception {
         server.join(64);
         sendWorld(2);
         server.ticks(20, 25);
@@ -218,6 +218,7 @@ class MaskSessionTest {
 
         server.ticks(199, 40);
         world.forEach(this::assertReal);
+        server.finishSearch(40);
         server.ticks(30, 40);
         assertNoSecrets();
     }
@@ -246,6 +247,16 @@ class MaskSessionTest {
         assertMasked(home());
 
         server.tick(8.5, 60, 8.5, 3.7, false);
+        assertReal(home());
+    }
+
+    @Test
+    void fallingRevealsEarlierWhenTheServerDoesNotKnowTheSpeed() {
+        server.join(64);
+        sendWorld(0);
+        for (int y = 64; y >= 49; y -= 3) {
+            server.ticks(1, y);
+        }
         assertReal(home());
     }
 
@@ -370,6 +381,78 @@ class MaskSessionTest {
         assertEquals(DEEPSLATE, client.block(8, -10, 8));
         server.finishSearch(64);
         assertEquals(DEEPSLATE, client.block(8, -10, 8));
+    }
+
+    @Test
+    void climbingOutNeverHidesAnOpeningThePlayerLooksInto() throws Exception {
+        FakeChunk shaft = new FakeChunk(0, 0).base();
+        shaft.dig(8, -30, 63, 8);
+        FakeChunk closed = new FakeChunk(3, 0).base();
+        server.join(20);
+        shaft.send(server);
+        closed.send(server);
+
+        for (int i = 0; i < 260; i++) {
+            server.ticks(1, 64);
+            assertEquals(0, client.block(8, -20, 8), "tick " + i);
+        }
+        server.finishSearch(64);
+        server.finishSearch(64);
+        assertEquals(0, client.block(8, -20, 8));
+        assertMasked(closed);
+    }
+
+    @Test
+    void caveBehindAnOpeningOfAnotherChunkIsThereWhenItsChunkArrives() {
+        FakeChunk ravine = new FakeChunk(0, 0).base();
+        FakeChunk cave = new FakeChunk(1, 0).base();
+        for (int z = 6; z <= 10; z++) {
+            for (int x = 10; x < 16; x++) {
+                ravine.dig(x, -20, 63, z);
+            }
+            cave.dig(0, -20, -5, z);
+        }
+        server.join(64);
+        ravine.send(server);
+        cave.send(server);
+
+        assertEquals(0, client.block(16, -10, 8));
+    }
+
+    @Test
+    void entityThatIsSentTwiceIsInTheRightPlace() {
+        server.join(64);
+        sendWorld(0);
+        spawn(20, 5.5, 1, 5.5);
+        server.send(PacketType.Play.Server.ENTITY_RELATIVE_MOVE, move(20, 0, -5 * 4096, 0));
+        spawn(20, 5.5, 64, 5.5);
+        spawn(21, 5.5, 64, 5.5);
+        spawn(21, 5.5, -29, 5.5);
+
+        server.ticks(2, 64);
+        assertEquals(Set.of(20), client.entities().keySet());
+    }
+
+    @Test
+    void worldChangeAfterDisablingIsNotHidden() {
+        server.join(64);
+        sendWorld(0);
+        server.close();
+        world.clear();
+        server.join(64);
+        sendWorld(1);
+
+        world.forEach(this::assertReal);
+    }
+
+    @Test
+    void bypassAlsoWorksRightAfterAWorldChange() {
+        server.join(64);
+        server.tick(8.5, 64, 8.5, 0, true);
+        server.join(64);
+        sendWorld(1);
+
+        world.forEach(this::assertReal);
     }
 
     @Test

@@ -107,6 +107,11 @@ final class FakeServer {
         client.enterWorld();
     }
 
+    void close() {
+        depthMask.close();
+        deliver();
+    }
+
     MaskSession session() {
         return depthMask.sessionFor(connection);
     }

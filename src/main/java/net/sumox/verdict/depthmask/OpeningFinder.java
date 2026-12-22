@@ -405,7 +405,14 @@ final class OpeningFinder {
         SectionPosition last = null;
         while (steps++ < MAX_STEPS) {
             Column column = column(x >> 4, z >> 4);
-            if (column == null || y < column.minY() || opaque.test(column.get(x, y, z))) {
+            if (column == null) {
+                if (visible != null) {
+                    // This chunk didn't arrive yet, and then it must show this part right away.
+                    visible.add(new SectionPosition(x >> 4, y >> 4, z >> 4));
+                }
+                return false;
+            }
+            if (y < column.minY() || opaque.test(column.get(x, y, z))) {
                 return false;
             }
             if (visible == null) {

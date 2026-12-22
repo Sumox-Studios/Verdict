@@ -27,6 +27,7 @@ The real world never changes. Verdict edits the copy of each packet that goes to
 - **Going down.** Below Y 24 a player gets everything in view distance, 24 blocks before the first hidden block. Falling
   fast, a high ping and an ender pearl that flies ahead all show it earlier.
 - **Going up.** It is hidden again after 10 seconds above Y 32, so moving around the limit doesn't switch it on and off.
+  Verdict first checks which caves the player is looking into, and keeps those.
 - **Looking down.** Caves, ravines and shafts that a player can see from above are shown. Verdict checks this from the
   eyes and from the places where the F5 camera can be, and shows too much rather than too little.
 - **Teleporting, joining and respawning.** The destination decides before its chunks are sent. Someone who logs in at an
