@@ -11,6 +11,7 @@ import net.sumox.verdict.check.CheckType;
 import net.sumox.verdict.client.ClientConnections;
 import net.sumox.verdict.command.VerdictCommand;
 import net.sumox.verdict.config.VerdictConfig;
+import net.sumox.verdict.depthmask.DepthMask;
 import net.sumox.verdict.packet.PacketListeners;
 import net.sumox.verdict.platform.Platform;
 import net.sumox.verdict.player.PlayerListener;
@@ -33,6 +34,7 @@ public final class VerdictPlugin extends JavaPlugin {
     private final CheckRegistry checks = new CheckRegistry();
     private final PlayerManager players = new PlayerManager(checks, VerdictConfig.DEFAULTS);
     private final ClientConnections connections = new ClientConnections();
+    private final DepthMask depthMask = new DepthMask(connections.sectionCache(), getComponentLogger());
     private @Nullable PacketListeners packetListeners;
 
     // Read from any region thread on Folia, so it is volatile and the value is immutable.
@@ -45,6 +47,7 @@ public final class VerdictPlugin extends JavaPlugin {
             reloadVerdictConfig();
         } catch (IOException | InvalidConfigurationException e) {
             getLogger().log(Level.SEVERE, "Could not load config.yml, using the default settings", e);
+            depthMask.apply(config.depthMask());
         }
 
         AlertService alerts = new AlertService(players, scheduler, this::verdictConfig, getComponentLogger());
@@ -55,10 +58,11 @@ public final class VerdictPlugin extends JavaPlugin {
                 setbacks,
                 new PunishmentService(getServer(), scheduler, getComponentLogger()),
                 getComponentLogger());
-        packetListeners = new PacketListeners(players, connections, violations, getComponentLogger());
+        packetListeners = new PacketListeners(players, connections, violations, depthMask, getComponentLogger());
         packetListeners.register(PacketEvents.getAPI().getEventManager());
 
-        PlayerListener playerListener = new PlayerListener(players, connections, checks, setbacks, scheduler);
+        PlayerListener playerListener =
+                new PlayerListener(players, connections, checks, setbacks, depthMask, scheduler);
         getServer().getPluginManager().registerEvents(playerListener, this);
         // Only finds players if Verdict is enabled while the server is running.
         getServer().getOnlinePlayers().forEach(playerListener::track);
@@ -74,6 +78,8 @@ public final class VerdictPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        // Before the packet listeners stop, because until then they still hide things.
+        depthMask.close();
         if (packetListeners != null) {
             packetListeners.unregister(PacketEvents.getAPI().getEventManager());
             packetListeners = null;
@@ -95,6 +101,7 @@ public final class VerdictPlugin extends JavaPlugin {
         VerdictConfig loaded = VerdictConfig.load(getDataPath().resolve("config.yml"), checks.all());
         config = loaded;
         players.applyConfig(loaded);
+        depthMask.apply(loaded.depthMask());
     }
 
     /**
@@ -132,6 +139,10 @@ public final class VerdictPlugin extends JavaPlugin {
 
     public ClientConnections connections() {
         return connections;
+    }
+
+    public DepthMask depthMask() {
+        return depthMask;
     }
 
     public VerdictScheduler scheduler() {

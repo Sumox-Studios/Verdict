@@ -17,6 +17,8 @@ final class WorldComparison {
     private int unknown;
     private int silent;
     private int different;
+    // Only deepslate instead of the real block, which is what Depth Mask shows.
+    private int hidden;
     private String firstDifference = "none";
 
     /**
@@ -43,6 +45,9 @@ final class WorldComparison {
     }
 
     private void compare(ChunkSnapshot chunk, World world, ClientState client, Map<BlockData, Integer> ids) {
+        int deepslate = ids.computeIfAbsent(
+                Material.DEEPSLATE.createBlockData(),
+                data -> SpigotConversionUtil.fromBukkitBlockData(data).getGlobalId());
         for (int y = world.getMinHeight(); y < world.getMaxHeight(); y++) {
             for (int i = 0; i < 256; i++) {
                 int real = ids.computeIfAbsent(
@@ -55,6 +60,8 @@ final class WorldComparison {
                     equal++;
                 } else if (isSilent(chunk.getBlockType(i & 15, y, i >> 4))) {
                     silent++;
+                } else if (y < 0 && seen == deepslate) {
+                    hidden++;
                 } else if (seen == Blocks.UNKNOWN) {
                     unknown++;
                 } else if (different++ == 0) {
@@ -71,7 +78,7 @@ final class WorldComparison {
 
     @Override
     public String toString() {
-        return "equal=" + equal + " unknown=" + unknown + " silent=" + silent + " different=" + different + " first="
-                + firstDifference;
+        return "equal=" + equal + " unknown=" + unknown + " silent=" + silent + " hidden=" + hidden + " different="
+                + different + " first=" + firstDifference;
     }
 }

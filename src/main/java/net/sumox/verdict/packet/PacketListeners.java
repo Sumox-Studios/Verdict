@@ -16,6 +16,7 @@ import net.sumox.verdict.client.ClientConnection;
 import net.sumox.verdict.client.ClientConnections;
 import net.sumox.verdict.client.ClientState;
 import net.sumox.verdict.client.PacketTracker;
+import net.sumox.verdict.depthmask.DepthMask;
 import net.sumox.verdict.exemption.Exemption;
 import net.sumox.verdict.player.PlayerData;
 import net.sumox.verdict.player.PlayerManager;
@@ -30,6 +31,7 @@ public final class PacketListeners {
     private final PlayerManager players;
     private final ClientConnections connections;
     private final PlayerData.CheckObserver observer;
+    private final DepthMask depthMask;
     private final ComponentLogger logger;
     private final PacketTracker tracker;
     private final Incoming incoming = new Incoming();
@@ -39,10 +41,12 @@ public final class PacketListeners {
             PlayerManager players,
             ClientConnections connections,
             PlayerData.CheckObserver observer,
+            DepthMask depthMask,
             ComponentLogger logger) {
         this.players = players;
         this.connections = connections;
         this.observer = observer;
+        this.depthMask = depthMask;
         this.logger = logger;
         this.tracker = new PacketTracker(connections.sectionCache());
     }
@@ -107,11 +111,12 @@ public final class PacketListeners {
 
         @Override
         public void onUserDisconnect(UserDisconnectEvent event) {
+            depthMask.remove(event.getUser());
             connections.remove(event.getUser());
         }
     }
 
-    /** Runs after other plugins, to see what is really sent. */
+    /** Runs after other plugins, to see and change what is really sent. */
     private final class Outgoing extends PacketListenerAbstract {
         private Outgoing() {
             super(PacketListenerPriority.MONITOR);
@@ -121,7 +126,7 @@ public final class PacketListeners {
         public void onPacketSend(PacketSendEvent event) {
             PacketTypeCommon type = event.getPacketType();
             User user = event.getUser();
-            if (!(type instanceof PacketType.Play.Server) || user == null || event.isCancelled()) {
+            if (!(type instanceof PacketType.Play.Server serverType) || user == null || event.isCancelled()) {
                 return;
             }
             // Joining is the first packet, long before the player object exists.
@@ -134,6 +139,11 @@ public final class PacketListeners {
             long now = System.nanoTime();
             ClientState state = connection.state();
             synchronized (state) {
+                // First, because the client state must match what the client really gets.
+                depthMask.send(serverType, event, connection, now);
+                if (event.isCancelled()) {
+                    return;
+                }
                 track(user, state, () -> tracker.send(event, connection, now));
             }
             // Teleports are exempt until the client confirms them. These have no confirmation of their own.

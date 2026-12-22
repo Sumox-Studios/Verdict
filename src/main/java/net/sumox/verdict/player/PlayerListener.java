@@ -6,6 +6,7 @@ import com.github.retrooper.packetevents.protocol.player.User;
 import net.sumox.verdict.check.CheckRegistry;
 import net.sumox.verdict.client.ClientConnection;
 import net.sumox.verdict.client.ClientConnections;
+import net.sumox.verdict.depthmask.DepthMask;
 import net.sumox.verdict.scheduler.VerdictScheduler;
 import net.sumox.verdict.setback.SetbackService;
 import org.bukkit.entity.Player;
@@ -21,6 +22,7 @@ public final class PlayerListener implements Listener {
     private final ClientConnections connections;
     private final CheckRegistry checks;
     private final SetbackService setbacks;
+    private final DepthMask depthMask;
     private final VerdictScheduler scheduler;
 
     public PlayerListener(
@@ -28,11 +30,13 @@ public final class PlayerListener implements Listener {
             ClientConnections connections,
             CheckRegistry checks,
             SetbackService setbacks,
+            DepthMask depthMask,
             VerdictScheduler scheduler) {
         this.players = players;
         this.connections = connections;
         this.checks = checks;
         this.setbacks = setbacks;
+        this.depthMask = depthMask;
         this.scheduler = scheduler;
     }
 
@@ -79,6 +83,7 @@ public final class PlayerListener implements Listener {
                         long now = System.nanoTime();
                         data.setSnapshot(PlayerSnapshot.capture(player, checks.all(), now));
                         setbacks.tick(player, data, now);
+                        depthMask.tick(player, connection, now);
                         connection.tick(now);
                     } else {
                         task.cancel();

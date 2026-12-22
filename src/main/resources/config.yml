@@ -29,6 +29,40 @@ punishments:
   # Runs the punishment commands of the checks. Off by default. Try the checks with only alerts first.
   enabled: false
 
+modules:
+  # Hides everything below a height from players above it: caves, bases, chests, mobs and players. ESP, freecam and
+  # xray only show solid deepslate there. Also known as anti-freecam or anti-ESP. See docs/depth-mask.md.
+  depth-mask:
+    enabled: true
+    # The worlds where it works, by key. The Nether is minecraft:the_nether, a world of a plugin minecraft:<name>.
+    worlds:
+      - minecraft:overworld
+    # Everything below this height is hidden. Must be a multiple of 16.
+    hide-below-y: 0
+    # Players who get this low see everything. Must be at least 8 above hide-below-y.
+    # Fast falling and a high ping reveal it earlier.
+    reveal-y: 24
+    # Players have to stay above this height for the delay before it is hidden again.
+    remask-y: 32
+    remask-delay-seconds: 10
+    # What is shown instead. Must be a solid block.
+    fake-block: minecraft:deepslate
+    # Also hide mobs, players, items, item frames, minecarts and other entities. Players stay in the tab list.
+    hide-entities: true
+    # Show what players can really see from above, for example down a ravine or a shaft.
+    # Turning this off makes such places look like solid deepslate.
+    openings:
+      enabled: true
+      # How many blocks away openings are looked for. 0 is the whole view distance.
+      distance: 0
+    # How many chunks around a low player are revealed, at least 3. 0 is the whole view distance.
+    # A radius hides more, but players in big open caves can see where it ends.
+    reveal-radius: 0
+    # Most 16x16x16 sections that are revealed or hidden per tick, so nobody lags. The closest ones ignore this.
+    sections-per-tick:
+      player: 32
+      total: 400
+
 # Settings per check. Everything you leave out uses the default of that check.
 # Experimental checks only send alerts, no matter what you set here.
 #

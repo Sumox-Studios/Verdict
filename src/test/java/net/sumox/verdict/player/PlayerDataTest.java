@@ -18,6 +18,7 @@ import net.sumox.verdict.check.CheckContext;
 import net.sumox.verdict.check.CheckSettings;
 import net.sumox.verdict.check.CheckType;
 import net.sumox.verdict.config.VerdictConfig;
+import net.sumox.verdict.depthmask.DepthMaskSettings;
 import net.sumox.verdict.exemption.Exemption;
 import net.sumox.verdict.violation.Violation;
 import org.junit.jupiter.api.Test;
@@ -187,7 +188,13 @@ class PlayerDataTest {
     private static VerdictConfig config(boolean setbacks, boolean punishments) {
         VerdictConfig defaults = VerdictConfig.DEFAULTS;
         return new VerdictConfig(
-                defaults.prefix(), defaults.alerts(), defaults.exemptionGrace(), setbacks, punishments, Map.of());
+                defaults.prefix(),
+                defaults.alerts(),
+                defaults.exemptionGrace(),
+                setbacks,
+                punishments,
+                DepthMaskSettings.DEFAULTS,
+                Map.of());
     }
 
     private List<String> commands() {

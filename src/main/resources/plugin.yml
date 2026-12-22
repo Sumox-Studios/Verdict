@@ -13,6 +13,9 @@ permissions:
   verdict.admin:
     description: Allows /verdict debug
     default: op
+  verdict.command.depthmask:
+    description: Allows /verdict depthmask
+    default: op
   verdict.command.version:
     description: Allows /verdict version
     default: op
@@ -24,4 +27,7 @@ permissions:
     default: op
   verdict.bypass:
     description: Never checked by Verdict. verdict.bypass.<check> does this for a single check
+    default: false
+  verdict.bypass.depthmask:
+    description: Sees everything below the limit of Depth Mask. verdict.bypass alone doesn't do this
     default: false

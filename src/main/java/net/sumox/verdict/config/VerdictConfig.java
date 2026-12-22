@@ -5,15 +5,20 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
+import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.sumox.verdict.alert.AlertSettings;
 import net.sumox.verdict.check.CheckSettings;
 import net.sumox.verdict.check.CheckType;
+import net.sumox.verdict.depthmask.DepthMaskSettings;
+import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -27,6 +32,7 @@ import org.jspecify.annotations.Nullable;
  * @param exemptionGrace how long an exemption keeps applying after it ends
  * @param setbacks whether checks may move players back at all
  * @param punishments whether checks may run commands at all
+ * @param depthMask the settings of Depth Mask
  * @param checks the settings per check ID
  */
 public record VerdictConfig(
@@ -35,6 +41,7 @@ public record VerdictConfig(
         Duration exemptionGrace,
         boolean setbacks,
         boolean punishments,
+        DepthMaskSettings depthMask,
         Map<String, CheckSettings> checks) {
     public static final VerdictConfig DEFAULTS = new VerdictConfig(
             MiniMessage.miniMessage().deserialize("<gray>[<red>Verdict</red>]</gray> "),
@@ -47,6 +54,7 @@ public record VerdictConfig(
             Duration.ofSeconds(3),
             false,
             false,
+            DepthMaskSettings.DEFAULTS,
             Map.of());
 
     private static final double MAX_SECONDS = Duration.ofDays(1).toSeconds();
@@ -107,7 +115,54 @@ public record VerdictConfig(
                 seconds(yaml, "exemptions.grace-seconds", DEFAULTS.exemptionGrace()),
                 bool(yaml, "setbacks.enabled", DEFAULTS.setbacks()),
                 bool(yaml, "punishments.enabled", DEFAULTS.punishments()),
+                depthMask(yaml),
                 checks);
+    }
+
+    private static DepthMaskSettings depthMask(YamlConfiguration yaml) throws InvalidConfigurationException {
+        String path = "modules.depth-mask.";
+        DepthMaskSettings defaults = DepthMaskSettings.DEFAULTS;
+        try {
+            return new DepthMaskSettings(
+                    bool(yaml, path + "enabled", defaults.enabled()),
+                    worlds(yaml, path + "worlds", defaults.worlds()),
+                    whole(yaml, path + "hide-below-y", defaults.hideBelowY()),
+                    whole(yaml, path + "reveal-y", defaults.revealY()),
+                    whole(yaml, path + "remask-y", defaults.remaskY()),
+                    seconds(yaml, path + "remask-delay-seconds", defaults.remaskDelay()),
+                    Objects.requireNonNull(text(yaml, path + "fake-block", defaults.fakeBlock())),
+                    bool(yaml, path + "hide-entities", defaults.hideEntities()),
+                    bool(yaml, path + "openings.enabled", defaults.openings()),
+                    whole(yaml, path + "openings.distance", defaults.openingsDistance()),
+                    whole(yaml, path + "reveal-radius", defaults.revealRadius()),
+                    whole(yaml, path + "sections-per-tick.player", defaults.sectionsPerTick()),
+                    whole(yaml, path + "sections-per-tick.total", defaults.totalSectionsPerTick()));
+        } catch (IllegalArgumentException e) {
+            throw new InvalidConfigurationException("modules.depth-mask: " + e.getMessage(), e);
+        }
+    }
+
+    private static Set<String> worlds(YamlConfiguration yaml, String path, Set<String> fallback)
+            throws InvalidConfigurationException {
+        if (!yaml.contains(path)) {
+            return fallback;
+        }
+        Set<String> worlds = new HashSet<>();
+        for (Object world : yaml.getList(path, List.of())) {
+            NamespacedKey key = world instanceof String text ? NamespacedKey.fromString(text) : null;
+            if (key == null) {
+                throw new InvalidConfigurationException(path + " must list worlds like minecraft:overworld");
+            }
+            worlds.add(key.toString());
+        }
+        return worlds;
+    }
+
+    private static int whole(YamlConfiguration yaml, String path, int fallback) throws InvalidConfigurationException {
+        if (yaml.contains(path) && !yaml.isInt(path)) {
+            throw new InvalidConfigurationException(path + " must be a whole number");
+        }
+        return yaml.getInt(path, fallback);
     }
 
     private static NavigableMap<Double, List<String>> punishments(

@@ -7,11 +7,13 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.sumox.verdict.check.CheckSettings;
 import net.sumox.verdict.check.CheckType;
+import net.sumox.verdict.depthmask.DepthMaskSettings;
 import net.sumox.verdict.testplugin.SwingTestCheck;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.junit.jupiter.api.Test;
@@ -102,5 +104,52 @@ class VerdictConfigTest {
             })
     void rejectsInvalidValues(String contents) {
         assertThrows(InvalidConfigurationException.class, () -> parse(contents));
+    }
+
+    @Test
+    void readsDepthMask() throws Exception {
+        DepthMaskSettings settings = parse("""
+                modules:
+                  depth-mask:
+                    enabled: false
+                    worlds: [overworld, 'minecraft:caves']
+                    hide-below-y: -16
+                    reveal-y: 5
+                    remask-y: 9
+                    remask-delay-seconds: 2.5
+                    fake-block: minecraft:stone
+                    hide-entities: false
+                    openings:
+                      enabled: false
+                      distance: 64
+                    reveal-radius: 4
+                    sections-per-tick:
+                      player: 10
+                      total: 100
+                """).depthMask();
+
+        assertEquals(
+                new DepthMaskSettings(
+                        false,
+                        Set.of("minecraft:overworld", "minecraft:caves"),
+                        -16,
+                        5,
+                        9,
+                        Duration.ofMillis(2500),
+                        "minecraft:stone",
+                        false,
+                        false,
+                        64,
+                        4,
+                        10,
+                        100),
+                settings);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {"hide-below-y: 3", "reveal-y: 2", "reveal-y: high", "worlds: [Bad World]", "reveal-radius: 1"})
+    void refusesWrongDepthMaskSettings(String line) {
+        assertThrows(InvalidConfigurationException.class, () -> parse("modules:\n  depth-mask:\n    " + line + "\n"));
     }
 }
