@@ -150,6 +150,13 @@ final class EntityMemory {
             }
         }
         entity.setShown(!isHidden(entity));
+        if (entity.isShown()) {
+            // The client replaces the old one.
+            removed.remove(entity.id());
+        } else if (old != null && old.isShown()) {
+            removed.add(entity.id());
+            changed = true;
+        }
         return entity.isShown();
     }
 
