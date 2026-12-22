@@ -51,8 +51,12 @@ public final class DepthMask {
         this.sections = sections;
         this.logger = logger;
         // Nothing is hidden before the settings are loaded.
+        this.rules = hideNothing();
+    }
+
+    private static Rules hideNothing() {
         IntPredicate nothing = state -> false;
-        this.rules = new Rules(DepthMaskSettings.OFF, FakeSection.uniform(0), 0, nothing, new SectionGraph(nothing));
+        return new Rules(DepthMaskSettings.OFF, FakeSection.uniform(0), 0, nothing, new SectionGraph(nothing));
     }
 
     /**
@@ -151,6 +155,8 @@ public final class DepthMask {
 
     /** Shows everything to everyone, waits until that is sent, and stops. */
     public void close() {
+        // Someone who changes worlds while this waits must not start hiding things again.
+        rules = hideNothing();
         searcher.shutdownNow();
         CountDownLatch left = new CountDownLatch(sessions.size());
         sessions.values()
