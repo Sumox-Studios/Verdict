@@ -10,6 +10,7 @@ both, so there is no separate code for either.
 | Permissions, items and other server state            | `PlayerSnapshot`      | Nobody: immutable, replaced every tick   |
 | Chunk sections                                       | `BlockSection`        | Nobody: immutable, shared by all players |
 | Places to move players back to                       | `SetbackService`      | The region thread that owns the player   |
+| What a client must not know                          | `MaskSession`         | The monitor of that player's state       |
 | Settings                                             | `VerdictConfig`       | Nobody: immutable, replaced on reload    |
 | The real world, entities and players                 | Bukkit                | The region thread that owns them         |
 
@@ -41,6 +42,19 @@ Changes within 10 ms share a ping. An idle player gets one ping per second.
 
 If a client leaves a ping unanswered for 30 seconds, Verdict stops trusting its state and doesn't check the player until
 all answers have arrived.
+
+## Depth Mask
+
+Depth Mask runs before the client state is updated, so `ClientState` always holds what the client really sees: deepslate
+where something is hidden, and the real blocks after they are shown.
+
+- **It never reads the real world.** `MaskSession` remembers what the server already sent to that player and shows it from
+  there. That works on every thread, and a block that changes in the meantime can't be missed.
+- **Everything about a player's mask happens on their network thread.** The region thread only copies the player's
+  position once per tick.
+- **Openings are searched on one to four other threads**, one for every four cores, on immutable copies of the chunks.
+  The result goes back to the network thread, which ignores it if the player changed worlds in the meantime.
+- Packets it sends itself skip Verdict's own listeners, so `MaskSession` also records them in `ClientWorld`.
 
 ## When a block is unknown
 

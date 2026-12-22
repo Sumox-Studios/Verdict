@@ -5,8 +5,20 @@
 Verdict is a server-side Minecraft anti-cheat for Paper and Folia. Players don't need to install anything.
 
 > [!WARNING]
-> **Early development, not ready for production.** Verdict does not detect any cheats yet. Right now it only has the
-> core that the checks will be built on. See [ROADMAP.md](ROADMAP.md) for what is planned.
+> **Early development, not ready for production.** Verdict does not detect any cheats yet. It has the core that the checks
+> will be built on, and Depth Mask, which hides the underground from cheats. See [ROADMAP.md](ROADMAP.md) for what is
+> planned.
+
+## Depth Mask
+
+Players above the deepslate layer don't receive anything real from below it. ESP, freecam and xray only show solid
+deepslate there: no caves, bases, chests, spawners, mobs or players. Other plugins call this anti-freecam or anti-ESP.
+Everything appears again before a normal player can see or touch it, also when looking down a ravine from above.
+
+**The limit:** once a cheater goes underground, they receive the real data there. Depth Mask protects bases from players
+who look for them from the surface, not from someone who already digs around at the same depth.
+
+[docs/depth-mask.md](docs/depth-mask.md) explains what is hidden, when it is shown and what it can't do.
 
 ## Supported versions
 
@@ -62,17 +74,19 @@ server. It adds:
 
 ## Commands and permissions
 
-| Command                   | What it does                                              | Permission                | Default   |
-|---------------------------|-----------------------------------------------------------|---------------------------|-----------|
-| `/verdict version`        | Shows the Verdict version and server platform             | `verdict.command.version` | Operators |
-| `/verdict reload`         | Reloads `config.yml` and keeps player data and violations | `verdict.command.reload`  | Operators |
-| `/verdict alerts`         | Turns your own alerts on or off until you rejoin          | `verdict.alerts`          | Operators |
-| `/verdict debug <player>` | Shows the player's client state, exemptions and levels    | `verdict.admin`           | Operators |
+| Command                   | What it does                                              | Permission                  | Default   |
+|---------------------------|-----------------------------------------------------------|-----------------------------|-----------|
+| `/verdict version`        | Shows the Verdict version and server platform             | `verdict.command.version`   | Operators |
+| `/verdict reload`         | Reloads `config.yml` and keeps player data and violations | `verdict.command.reload`    | Operators |
+| `/verdict alerts`         | Turns your own alerts on or off until you rejoin          | `verdict.alerts`            | Operators |
+| `/verdict debug <player>` | Shows the player's client state, exemptions and levels    | `verdict.admin`             | Operators |
+| `/verdict depthmask`      | Shows what Depth Mask does, see its page                  | `verdict.command.depthmask` | Operators |
 
 Players with `verdict.alerts` also receive alerts. Hover over an alert for the details.
 
 Players with `verdict.bypass` are never checked. `verdict.bypass.<check>` does the same for a single check. Nobody has
-these by default, not even operators.
+these by default, not even operators. `verdict.bypass.depthmask` turns off Depth Mask for a player and is separate from
+`verdict.bypass`.
 
 ## Configuration
 

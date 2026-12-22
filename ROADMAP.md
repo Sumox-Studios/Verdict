@@ -33,12 +33,21 @@ is ticked.
 **Done when:** a test check can read packets, raise a player's violation level and alert staff on both platforms without
 thread errors.
 
-## 2. Anti-ESP
+## 2. Depth Mask
 
-- [ ] Hide players and other entities that a player can't see
-- [ ] Hide containers and other block entities that a player can't see
+The first module. It stops ESP, freecam and xray from showing what is below the deepslate layer.
 
-**Done when:** a client with ESP can't show hidden targets in testing, and normal players don't see anything pop in late.
+- [x] Hide blocks, block entities, light and entities below a height
+- [x] Reveal them before a player can see or touch them
+- [x] Show what is visible through openings from above
+- [x] Teleports, joins, respawns and world changes
+- [x] Commands, settings and bypass permission
+- [x] Decode what a surface player receives, on Paper and Folia
+- [ ] Benchmark with 50, 100 and 200 simulated players
+- [ ] Play-test with a real Minecraft client at normal and high ping
+
+**Done when:** a client with ESP, freecam or xray on the surface can't show anything from below, and normal players don't
+notice anything in testing.
 
 ## 3. Movement
 
