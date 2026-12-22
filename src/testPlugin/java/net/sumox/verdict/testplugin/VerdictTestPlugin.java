@@ -27,6 +27,7 @@ public final class VerdictTestPlugin extends JavaPlugin {
                         event -> event.registrar()
                                 .register(Commands.literal("verdicttest")
                                         .requires(source -> source.getSender().hasPermission("verdict.admin"))
+                                        .then(Commands.literal("disable").executes(this::disableVerdict))
                                         .then(Commands.literal("world")
                                                 .then(Commands.argument("player", ArgumentTypes.player())
                                                         .executes(this::compareWorld)))
@@ -53,6 +54,12 @@ public final class VerdictTestPlugin extends JavaPlugin {
                             getLogger().info("Granted " + permission + " to " + player.getName());
                         },
                         null);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    /** Stops Verdict while players are online, to see whether they get everything back. */
+    private int disableVerdict(CommandContext<CommandSourceStack> context) {
+        getServer().getPluginManager().disablePlugin(getPlugin(VerdictPlugin.class));
         return Command.SINGLE_SUCCESS;
     }
 
