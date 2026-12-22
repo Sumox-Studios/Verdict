@@ -20,15 +20,15 @@ is ticked.
 - [x] Alerts
 - [x] Exemptions
 - [x] Thread-safety on Folia
-- [ ] Client state: position, latency, effects, attributes, game mode and vehicle
-- [ ] Lag-compensated world for every player
-- [ ] Tracking of teleports, respawns and knockback until the client confirms them
-- [ ] Debug command
-- [ ] Benchmark with 100 players
-- [ ] Check framework with categories, buffers and experimental checks
-- [ ] Alert details and rate limits
-- [ ] Setbacks and punishment commands, off by default
-- [ ] Bypass permission per check
+- [x] Client state: position, latency, effects, attributes, game mode and vehicle
+- [x] Lag-compensated world for every player
+- [x] Tracking of teleports, respawns and knockback until the client confirms them
+- [x] Debug command
+- [x] Benchmark with 100 simulated players
+- [x] Check framework with categories, buffers and experimental checks
+- [x] Alert details and rate limits
+- [x] Setbacks and punishment commands, off by default
+- [x] Bypass permission per check
 
 **Done when:** a test check can read packets, raise a player's violation level and alert staff on both platforms without
 thread errors.
