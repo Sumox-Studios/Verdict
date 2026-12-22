@@ -42,6 +42,8 @@ Verdict logs it and shows that player everything until they change worlds or rej
 
 - **Players who go underground get the real data there.** A cheater at Y 20 sees everything below in the whole view
   distance. `reveal-radius` limits that, but then honest players can see where it ends in big caves.
+- Falling fast with a high ping shows everything earlier, and a cheat can fake a high ping. Verdict never looks more than
+  2 seconds ahead.
 - A cheat can save what it received earlier, so it still knows places it has been near.
 - A cheat can look through openings that a normal player could also see through.
 - Sounds have an exact position, so a cheat can tell where a loud base is.
