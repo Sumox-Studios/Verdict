@@ -63,6 +63,7 @@ public final class VerdictCommand {
                                 .executes(this::debug)))
                 .then(Commands.literal("depthmask")
                         .requires(source -> source.getSender().hasPermission(DEPTH_MASK_PERMISSION))
+                        .executes(this::depthMaskStatus)
                         .then(Commands.literal("status").executes(this::depthMaskStatus))
                         .then(Commands.literal("debug")
                                 .then(Commands.argument("player", ArgumentTypes.player())
