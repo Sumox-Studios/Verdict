@@ -3,6 +3,7 @@ package net.sumox.verdict.scheduler;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 import org.bukkit.plugin.Plugin;
@@ -44,6 +45,20 @@ public final class VerdictScheduler {
     public @Nullable ScheduledTask runForEntityLater(
             Entity entity, Runnable task, @Nullable Runnable retired, long delayTicks) {
         return entity.getScheduler().runDelayed(plugin, scheduled -> task.run(), retired, delayTicks);
+    }
+
+    /**
+     * Runs a task again and again on the thread that owns an entity, until it is cancelled or the entity is removed.
+     *
+     * @param entity the entity the task works with
+     * @param task the task to run, which can cancel itself
+     * @param delayTicks ticks to wait before the first run
+     * @param periodTicks ticks between runs
+     * @return the scheduled task, or null if the entity was already removed
+     */
+    public @Nullable ScheduledTask runForEntityTimer(
+            Entity entity, Consumer<ScheduledTask> task, long delayTicks, long periodTicks) {
+        return entity.getScheduler().runAtFixedRate(plugin, task, null, delayTicks, periodTicks);
     }
 
     /** Runs a task on the thread that owns a location. For entities use {@link #runForEntity}. */
