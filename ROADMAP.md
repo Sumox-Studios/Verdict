@@ -14,12 +14,12 @@ is ticked.
 
 ## 1. Core
 
-- [ ] Per-player data
-- [ ] Packet layer
-- [ ] Violation levels
-- [ ] Alerts
-- [ ] Exemptions
-- [ ] Thread-safety on Folia
+- [x] Per-player data
+- [x] Packet layer
+- [x] Violation levels
+- [x] Alerts
+- [x] Exemptions
+- [x] Thread-safety on Folia
 
 **Done when:** a test check can read packets, raise a player's violation level and alert staff on both platforms without
 thread errors.

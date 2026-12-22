@@ -5,8 +5,8 @@
 Verdict is a server-side Minecraft anti-cheat for Paper and Folia. Players don't need to install anything.
 
 > [!WARNING]
-> **Early development, not ready for production.** Verdict does not detect any cheats yet. Right now it is only the
-> plugin skeleton that the checks will be built on. See [ROADMAP.md](ROADMAP.md) for what is planned.
+> **Early development, not ready for production.** Verdict does not detect any cheats yet. Right now it only has the
+> core that the checks will be built on. See [ROADMAP.md](ROADMAP.md) for what is planned.
 
 ## Supported versions
 
@@ -15,7 +15,8 @@ Verdict is a server-side Minecraft anti-cheat for Paper and Folia. Players don't
 | Paper  | 26.2              | 25   |
 | Folia  | 26.3              | 25   |
 
-The same jar runs on both.
+The same jar runs on both. Verdict also needs the [PacketEvents](https://modrinth.com/plugin/packetevents) plugin, and is
+tested with version 2.15.1.
 
 ## Building from source
 
@@ -37,7 +38,7 @@ On Windows, use `gradlew.bat` instead of `./gradlew`. The jar ends up in `build/
 
 ## Running the test servers
 
-These tasks build Verdict, download the server and start it with the plugin installed:
+These tasks build Verdict, download the server and PacketEvents, and start it with both plugins installed:
 
 ```sh
 ./gradlew runServer   # Paper 26.2, in run/paper
@@ -49,12 +50,22 @@ The first start stops and asks you to accept the [Minecraft EULA](https://aka.ms
 
 Both servers use port 25565, so change `server-port` in one `server.properties` to run them at the same time.
 
+Minecraft 26.3 turns the whitelist on by default. To join the Folia server, first type `whitelist add <your name>` in its
+console.
+
+The test servers also load `swing-test`, a check that flags more than 30 arm swings per second. It exists to test alerts
+and is never loaded on a normal server.
+
 ## Commands and permissions
 
-| Command            | What it does                                 | Permission                | Default   |
-|--------------------|----------------------------------------------|---------------------------|-----------|
-| `/verdict version` | Shows the Verdict version and server platform | `verdict.command.version` | Operators |
-| `/verdict reload`  | Reloads `config.yml`                         | `verdict.command.reload`  | Operators |
+| Command            | What it does                                         | Permission                | Default   |
+|--------------------|------------------------------------------------------|---------------------------|-----------|
+| `/verdict version` | Shows the Verdict version and server platform        | `verdict.command.version` | Operators |
+| `/verdict reload`  | Reloads `config.yml` and clears all violation levels | `verdict.command.reload`  | Operators |
+| `/verdict alerts`  | Turns your own alerts on or off until you rejoin     | `verdict.alerts`          | Operators |
+
+Players with `verdict.alerts` also receive alerts. Players with `verdict.bypass` are never checked. Nobody has that one by
+default, not even operators.
 
 ## Reporting bugs
 
